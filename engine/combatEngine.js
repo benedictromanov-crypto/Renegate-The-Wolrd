@@ -1,0 +1,291 @@
+import { GAME_CONFIG } from '../config/gameConfig.js';
+import { SKILLS } from '../data/skills.js';
+import { DEATH_QUOTES, pickRandomQuote } from '../data/quotes.js';
+import { eventBus } from './eventBus.js';
+import { gameState } from './gameState.js';
+
+const TOTAL_FRAMES = 32;
+const FPS = 24;
+const ANIM_MS = (TOTAL_FRAMES / FPS) * 1000;
+const STRIKE_TIMEOUT_MS = ANIM_MS + 700;
+const DONE_TIMEOUT_MS = ANIM_MS + 1200;
+const ENEMY_DELAY_MS = 450;
+
+const clamp = (lo, hi, v) => Math.min(hi, Math.max(lo, v));
+const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+const cfg = (key, fallback) => GAME_CONFIG.combat?.[key] ?? GAME_CONFIG[key] ?? fallback;
+const stat = (actor, key, fallback = 0) => actor?.[key] ?? actor?.stats?.[key] ?? fallback;
+
+function damageRange(actor) {
+  const dmg = actor.dmg ?? actor.stats?.dmg ?? actor.damage ?? actor.stats?.damage;
+  if (Array.isArray(dmg)) return [dmg[0], dmg[1] ?? dmg[0]];
+  if (typeof dmg === 'number') return [dmg, dmg];
+  const min = dmg?.min ?? stat(actor, 'dmgMin', stat(actor, 'minDmg', 1));
+  const max = dmg?.max ?? stat(actor, 'dmgMax', stat(actor, 'maxDmg', min));
+  return [min, max];
+}
+
+function findSkill(skillId) {
+  if (skillId && typeof skillId === 'object') return skillId;
+  const list = Object.values(SKILLS).flat();
+  return SKILLS[skillId] ?? list.find((s) => s?.id === skillId) ?? null;
+}
+
+export class CombatEngine {
+  constructor(hooks = {}) {
+    this.hooks = hooks;
+    this.busy = false;
+    this.enemyTimer = null;
+  }
+
+  get hero() {
+    return gameState.hero ?? gameState.player ?? gameState.run?.hero;
+  }
+
+  get combat() {
+    return gameState.combat;
+  }
+
+  startCombat(enemyInstance) {
+    clearTimeout(this.enemyTimer);
+    this.busy = false;
+    const speedDice = cfg('speedDice', 5);
+    const heroInit = stat(this.hero, 'spd') + randInt(1, speedDice);
+    const enemyInit = stat(enemyInstance, 'spd') + randInt(1, speedDice);
+
+    gameState.combat = {
+      active: true,
+      enemy: enemyInstance,
+      order: heroInit >= enemyInit ? ['hero', 'enemy'] : ['enemy', 'hero'],
+      turnIndex: 0,
+      turn: null,
+      round: 0,
+      turns: 0,
+      initiative: { hero: heroInit, enemy: enemyInit },
+      kills: gameState.combat?.kills ?? 0,
+      critsLanded: 0,
+      dodges: 0,
+    };
+
+    this._emit('combat:start', { enemy: enemyInstance, initiative: gameState.combat.initiative });
+    this._startRound();
+  }
+
+  _startRound() {
+    const combat = this.combat;
+    combat.round += 1;
+    combat.turnIndex = 0;
+    this._emit('round:start', { round: combat.round, order: combat.order });
+    this._startTurn();
+  }
+
+  _startTurn() {
+    const combat = this.combat;
+    if (!combat?.active) return;
+    const role = combat.order[combat.turnIndex];
+    combat.turn = role;
+    this.processTurnStartDoTs(role);
+    this._hook('setActiveActor', role);
+    this._emit('turn:start', { role, round: combat.round });
+
+    if (role === 'enemy') {
+      this.enemyTimer = setTimeout(() => {
+        if (this.combat === combat) this.executeEnemyTurn();
+      }, ENEMY_DELAY_MS);
+    }
+  }
+
+  _advanceTurn() {
+    this.combat.turnIndex += 1;
+    if (this.combat.turnIndex >= this.combat.order.length) this._startRound();
+    else this._startTurn();
+  }
+
+  async executeHeroSkill(skillId) {
+    if (this.busy || !this.combat?.active || this.combat.turn !== 'hero') return null;
+    return this.executeAction('hero', skillId);
+  }
+
+  async executeEnemyTurn() {
+    if (this.busy || !this.combat?.active || this.combat.turn !== 'enemy') return null;
+    clearTimeout(this.enemyTimer);
+    return this.executeAction('enemy', this.chooseEnemySkill(this.combat.enemy));
+  }
+
+  chooseEnemySkill(enemy) {
+    const skills = enemy?.skills ?? [];
+    if (!skills.length) return 'basic_attack';
+    const total = skills.reduce((sum, s) => sum + (s?.weight ?? 1), 0);
+    let roll = Math.random() * total;
+    return skills.find((s) => (roll -= s?.weight ?? 1) < 0) ?? skills[skills.length - 1];
+  }
+
+  async executeAction(attackerRole, skillId) {
+    const combat = this.combat;
+    if (this.busy || !combat?.active) return null;
+
+    const found = findSkill(skillId);
+    if (!found && attackerRole === 'hero') return null;
+    // inimigo sem skill cadastrada usa ataque básico
+    const base = found ?? { id: 'basic_attack', name: 'Ataque', accBase: 85 };
+    const totalFrames = base.totalFrames ?? TOTAL_FRAMES;
+    const skill = {
+      ...base,
+      totalFrames,
+      strikeFrame: clamp(0, totalFrames - 1, base.strikeFrame ?? Math.floor(totalFrames / 2)),
+      lungePx: base.lungePx ?? 0,
+    };
+
+    this.busy = true;
+    combat.turns += 1;
+
+    const targetRole = attackerRole === 'hero' ? 'enemy' : 'hero';
+    const attacker = attackerRole === 'hero' ? this.hero : combat.enemy;
+    const target = targetRole === 'hero' ? this.hero : combat.enemy;
+
+    const result = await this._animate(attackerRole, skill, () => {
+      if (this.combat !== combat) return null;
+      return this._resolveStrike(attackerRole, targetRole, attacker, target, skill);
+    });
+
+    // combate reiniciado durante a animação: descarta
+    if (this.combat !== combat) return null;
+
+    this._hook('setActiveActor', null);
+    this.busy = false;
+
+    if (stat(combat.enemy, 'hp') <= 0) this._victory();
+    else if (stat(this.hero, 'hp') <= 0) this._heroDown(combat.enemy);
+    else this._advanceTurn();
+
+    return result;
+  }
+
+  // Resolve só após strike e fim da animação (recuo para idle), com timeouts anti-travamento
+  _animate(role, skill, strike) {
+    return new Promise((resolve) => {
+      let struck = false;
+      let finished = false;
+      let result = null;
+      let strikeTimer = null;
+      let doneTimer = null;
+
+      const onStrike = () => {
+        if (struck || finished) return;
+        struck = true;
+        clearTimeout(strikeTimer);
+        try {
+          result = strike();
+        } catch (err) {
+          console.error('[CombatEngine] strike', err);
+        }
+      };
+      const onDone = () => {
+        if (finished) return;
+        onStrike();
+        finished = true;
+        clearTimeout(doneTimer);
+        resolve(result);
+      };
+
+      strikeTimer = setTimeout(onStrike, STRIKE_TIMEOUT_MS);
+      doneTimer = setTimeout(onDone, DONE_TIMEOUT_MS);
+
+      try {
+        if (this.hooks.playAttackAnim) this.hooks.playAttackAnim(role, skill, onStrike, onDone);
+        else onDone();
+      } catch (err) {
+        console.error('[CombatEngine] playAttackAnim', err);
+        onDone();
+      }
+    });
+  }
+
+  _resolveStrike(attackerRole, targetRole, attacker, target, skill) {
+    const hitChance = clamp(5, 95, (skill.accBase ?? 85) + stat(attacker, 'acc') - stat(target, 'dodge'));
+    const result = { hit: Math.random() * 100 < hitChance, crit: false, damage: 0, hitChance, skillId: skill.id };
+
+    if (result.hit) {
+      const [min, max] = damageRange(attacker);
+      const effectiveProt = stat(target, 'prot') * (1 - (skill.armorPiercing || 0));
+      const mult = (1 + (skill.dmgMod || 0)) * (1 - effectiveProt / 100);
+      const critChance = clamp(0, 95, stat(attacker, 'crit') + (skill.critBonus || 0));
+      result.crit = Math.random() * 100 < critChance;
+      const raw = result.crit ? max * mult * cfg('critMultiplier', 1.5) : randInt(min, max) * mult;
+      result.damage = Math.max(1, Math.round(raw));
+
+      const hp = Math.max(0, stat(target, 'hp') - result.damage);
+      if (target.hp === undefined && target.stats) target.stats.hp = hp;
+      else target.hp = hp;
+
+      this.applyStatusEffects(attacker, target, skill, result);
+    }
+
+    if (result.crit && attackerRole === 'hero') this.combat.critsLanded += 1;
+    if (!result.hit && targetRole === 'hero') this.combat.dodges += 1;
+
+    const actorName = attacker?.name ?? (attackerRole === 'hero' ? 'Herói' : 'Inimigo');
+    const skillName = skill.name ?? skill.id;
+    const msg = !result.hit
+      ? `${actorName} usa ${skillName}, mas erra.`
+      : `${actorName} usa ${skillName}: ${result.damage} de dano${result.crit ? ' (CRÍTICO!)' : ''}.`;
+    const type = !result.hit ? 'miss' : result.crit ? 'crit' : 'hit';
+
+    this._hook('playHitEffects', targetRole, result, skill);
+    this._hook('onLog', msg, type);
+    this._emit('hit:resolved', { attackerRole, targetRole, result, skill });
+    this._emit('combat:log', { msg, type });
+    return result;
+  }
+
+  _victory() {
+    const combat = this.combat;
+    combat.active = false;
+    combat.turn = null;
+    combat.kills += 1;
+    if (gameState.run) gameState.run.kills = (gameState.run.kills ?? 0) + 1;
+    const payload = { enemy: combat.enemy, kills: combat.kills, turns: combat.turns };
+    this._emit('enemy:killed', payload);
+    this._emit('combat:victory', payload);
+  }
+
+  _heroDown(killer) {
+    const combat = this.combat;
+    this._emit('hero:zeroHp', { hero: this.hero, killer });
+    // v1: flag desligada; a mecânica Death's Door entra em fase futura
+    if (GAME_CONFIG.features?.enableDeathsDoor) return;
+
+    combat.active = false;
+    combat.turn = null;
+    const floor = gameState.floor ?? gameState.run?.floor ?? 1;
+    const biome = gameState.biome ?? gameState.run?.biome;
+    this._emit('hero:death', {
+      killerId: killer?.id ?? null,
+      killerName: killer?.name ?? 'Desconhecido',
+      killerImage: killer?.image ?? killer?.sprite ?? null,
+      quote: pickRandomQuote(DEATH_QUOTES),
+      floor,
+      biomeName: biome?.name ?? gameState.biomeName ?? gameState.run?.biomeName ?? '',
+      heroName: this.hero?.name ?? 'Herói',
+      turns: combat.turns,
+      kills: gameState.run?.kills ?? combat.kills,
+      crits: combat.critsLanded,
+    });
+  }
+
+  applyStatusEffects() {}
+
+  processTurnStartDoTs() {}
+
+  _hook(name, ...args) {
+    try {
+      this.hooks[name]?.(...args);
+    } catch (err) {
+      console.error(`[CombatEngine] ${name}`, err);
+    }
+  }
+
+  _emit(event, payload) {
+    eventBus.emit(event, payload);
+  }
+}
