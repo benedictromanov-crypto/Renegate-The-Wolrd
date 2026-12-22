@@ -39,10 +39,10 @@ export const ASSETS = {
     vfx_perfurar_hit: `${VFX}skill_perfurar_vfx.png`,
   },
   enemies: {
-    slime: { idle: `${ENEMIES}slime_idle.png`, attack: `${SKILLS}slime_skill_corrosive_acid .png` },
-    morto_vivo: { idle: `${ENEMIES}undead_idle.png`, attack: `${SKILLS}undead_skill_blood_spit .png` },
+    slime: { idle: `${ENEMIES}slime_idle.png`, attack: `${SKILLS}slime_skill_corrosive_acid.png` },
+    morto_vivo: { idle: `${ENEMIES}undead_idle.png`, attack: `${SKILLS}undead_skill_blood_spit.png` },
     espectro: { idle: `${ENEMIES}sombra_Idle.png`, attack: `${SKILLS}sombra_skill_soul_slash.png` },
-    esqueleto: { idle: `${ENEMIES}skeleton_Idle.png`, attack: `${SKILLS}skeleton_skill_shriveled_cut .png` },
+    esqueleto: { idle: `${ENEMIES}skeleton_Idle.png`, attack: `${SKILLS}skeleton_skill_shriveled_cut.png` },
     armadura_viva: { idle: `${ENEMIES}live_armor_idle.png`, attack: `${SKILLS}live_armor_skill_bone_crusher.png` },
   },
   deaths: {
