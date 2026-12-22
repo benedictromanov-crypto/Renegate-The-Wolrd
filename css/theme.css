@@ -1,0 +1,109 @@
+/* Abyssal Tower: tema base */
+:root {
+  --bg-void: #0b0908;
+  --bg-stone: #1b1613;
+  --bronze: #9a743b;
+  --gold: #d4a653;
+  --blood: #8b1e1e;
+  --blood-bright: #c43131;
+  --text: #e4d8c3;
+  --text-muted: #9e917d;
+}
+
+/* Reset */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--bg-void);
+  color: var(--text);
+  font-family: Georgia, "Times New Roman", serif;
+  line-height: 1.4;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+img, canvas, svg { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+ul, ol { list-style: none; }
+
+/* Toque: sem zoom por toque duplo, pinça continua liberada */
+html, body, button, a, [role="button"] { touch-action: manipulation; }
+
+button, [role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* Botão gótico */
+.btn-gothic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 10px 20px;
+  background: linear-gradient(var(--bg-stone), var(--bg-void));
+  border: 2px solid var(--bronze);
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--bg-void), 0 3px 8px #000a;
+  color: var(--text);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, transform 0.1s;
+}
+
+.btn-gothic:active:not(:disabled) { transform: translateY(2px); }
+
+@media (hover: hover) {
+  .btn-gothic:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+}
+
+.btn-gothic:disabled {
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Animações */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+
+@keyframes shake {
+  0%, 100% { translate: 0 0; }
+  20% { translate: -8px 2px; }
+  40% { translate: 7px -2px; }
+  60% { translate: -5px 1px; }
+  80% { translate: 3px 0; }
+}
+
+@keyframes hit-flash {
+  0%, 100% { filter: none; }
+  30% { filter: brightness(2.2) sepia(1) hue-rotate(-50deg) saturate(5); }
+}
+
+.fade-in { animation: fade-in 0.3s ease both; }
+.fade-out { animation: fade-out 0.3s ease both; pointer-events: none; }
+.shake { animation: shake 0.35s ease; }
+.hit-flash { animation: hit-flash 0.3s ease; }
+.shake.hit-flash { animation: shake 0.35s ease, hit-flash 0.3s ease; }
+
+/* Duração quase zero mantém o evento animationend */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
