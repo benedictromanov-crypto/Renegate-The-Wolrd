@@ -1,0 +1,344 @@
+/* Tela de combate */
+
+#screen-combat {
+  --ink: #000;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: var(--ink);
+  color: var(--text);
+}
+
+#screen-combat[hidden],
+#screen-combat [hidden] { display: none; }
+
+#screen-combat * { min-width: 0; }
+
+/* ---------- Topo ---------- */
+
+.combat-top {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--bg-stone) url('../assets/ui/Top_Banner.png') center / 100% 100% no-repeat;
+}
+
+.combat-torch { flex: none; width: 32px; height: 40px; }
+.combat-sun { color: var(--gold); font-size: 1.3rem; }
+.combat-floor { color: var(--gold); white-space: nowrap; letter-spacing: 0.08em; }
+
+.combat-biome {
+  flex: 1;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tira 2x1: gold, red */
+.combat-chevrons {
+  flex: none;
+  width: 28px;
+  aspect-ratio: 1;
+  background: url('../assets/ui/Marcador_Turno.png') 0 0 / 200% 100% no-repeat;
+}
+
+.combat-chevrons.is-milestone { background-position: 100% 0; }
+
+.combat-btn {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px solid var(--bronze);
+  background: var(--bg-void);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+/* ---------- Palco ---------- */
+
+.combat-arena {
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#combat-stage {
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+@media (min-width: 900px) {
+  /* limita pela altura sem quebrar a proporção */
+  #combat-stage {
+    width: min(100%, calc(60vh * 4 / 3));
+    max-height: 60vh;
+  }
+}
+
+.stage-bg,
+.stage-fx,
+.stage-vignette {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-vignette {
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, transparent 58%, rgba(0, 0, 0, 0.55) 80%, var(--ink) 100%);
+}
+
+.turn-marker {
+  position: absolute;
+  top: 84.5%;
+  width: 6%;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* 160/600 e 440/600 do palco lógico */
+.turn-marker--hero { left: 26.67%; }
+.turn-marker--enemy { left: 73.33%; }
+
+.hp-bar {
+  position: absolute;
+  bottom: 1.5%;
+  width: 36%;
+  height: 6%;
+  font-size: clamp(0.65rem, 2.4cqw, 0.95rem);
+  text-shadow: 0 1px 2px #000, 0 0 4px #000;
+}
+
+.hp-bar--hero { left: 8%; }
+.hp-bar--enemy { right: 8%; }
+
+.hp-name {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hp-track {
+  position: absolute;
+  inset: 22% 5%;
+  background: #1a0808;
+}
+
+.hp-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(var(--blood-bright), var(--blood));
+  transition: width 0.25s ease;
+}
+
+.hp-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hp-text {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+/* ---------- Dock ---------- */
+
+.combat-dock {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 12px 16px;
+  background: var(--bg-stone) url('../assets/ui/Hud_Panel.jpg') center / cover;
+  border-top: 2px solid var(--bronze);
+  text-shadow: 0 1px 2px #000;
+}
+
+.dock-hero { display: flex; align-items: center; gap: 12px; }
+
+.dock-portrait {
+  position: relative;
+  flex: none;
+  width: 84px;
+  height: 84px;
+}
+
+.dock-portrait img { position: absolute; }
+.dock-art { inset: 12%; width: 76%; height: 76%; object-fit: cover; }
+.dock-frame { inset: 0; width: 100%; height: 100%; }
+
+.dock-stats {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 2px 12px;
+  font-size: 0.8rem;
+}
+
+.dock-skills {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.skill-slot {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.skill-slot--main {
+  width: 76px;
+  height: 76px;
+  margin-bottom: 18px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.skill-icon,
+.skill-frame {
+  position: absolute;
+}
+
+.skill-icon { inset: 12%; width: 76%; height: 76%; object-fit: contain; }
+.skill-frame { inset: 0; width: 100%; height: 100%; }
+
+.skill-name {
+  position: absolute;
+  top: 100%;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.skill-slot--main:disabled { filter: grayscale(0.8) brightness(0.6); cursor: not-allowed; }
+
+.skill-slot--locked {
+  margin-bottom: 18px;
+  border: 1px solid #4a4036;
+  background: #0009;
+  opacity: 0.55;
+}
+
+.skill-tip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 5;
+  display: flex;
+  gap: 10px;
+  width: min(300px, 90vw);
+  padding: 10px;
+  border: 1px solid var(--gold);
+  background: #0b0908f2;
+  font-size: 0.8rem;
+  transform: translateX(-50%);
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.skill-tip img { flex: none; width: 48px; height: 48px; object-fit: contain; }
+
+.skill-slot--main:focus-visible + .skill-tip { visibility: visible; opacity: 1; }
+
+@media (hover: hover) {
+  .skill-slot--main:hover + .skill-tip { visibility: visible; opacity: 1; }
+}
+
+.dock-side { display: flex; align-items: center; gap: 12px; }
+
+.combat-log {
+  flex: 1;
+  height: calc(4 * 1.35em);
+  overflow: hidden;
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.combat-log li {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.log-miss { color: var(--text-muted); }
+.log-crit { color: #e8b923; }
+
+.dock-equips { display: flex; flex: none; gap: 4px; }
+
+/* Tira 3x1: weapon, armor, ring */
+.equip-slot {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  background: url('../assets/ui/Equip_Slots.png') 0 0 / 300% 100% no-repeat;
+  filter: grayscale(1) brightness(0.55);
+}
+
+.equip-slot--armor { background-position: 50% 0; }
+.equip-slot--ring { background-position: 100% 0; }
+
+.equip-slot small {
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-size: 0.6rem;
+}
+
+/* ---------- Celular vertical ---------- */
+
+@media (max-width: 899px) {
+  .combat-arena { flex-grow: 1; }
+
+  .combat-dock {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .dock-skills { order: -1; }
+  .dock-hero { justify-content: center; }
+  .dock-portrait { width: 64px; height: 64px; }
+  .dock-stats { grid-template-columns: repeat(3, auto); }
+}
+
+@media (max-width: 420px) {
+  .combat-top { gap: 4px; padding: 4px 6px; font-size: 0.85rem; }
+  .combat-sun { display: none; }
+}
+
+/* Paisagem baixa: palco limitado pela altura disponível */
+@media (max-width: 899px) and (orientation: landscape) {
+  #combat-stage { width: min(100%, calc(70vh * 4 / 3)); }
+}

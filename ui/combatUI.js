@@ -1,0 +1,406 @@
+// Tela de combate (monta em #screen-combat)
+import { ASSETS, SPRITE_META } from '../config/assetsManifest.js';
+import { SKILLS } from '../data/skills.js';
+import { gameState } from '../engine/gameState.js';
+import { SpriteInstance, TorchAnimator } from '../engine/spriteAnimator.js';
+import { VfxManager } from '../engine/vfxManager.js';
+import { getBiomePanelCanvas } from '../engine/biomeSlicer.js';
+import { audioManager } from '../engine/audioManager.js';
+
+// Coordenadas lógicas do palco (4:3); o canvas é escalado para o tamanho exibido
+const STAGE_W = 600;
+const STAGE_H = 450;
+const GROUND_Y = 378;
+const BODY_H = 200;
+const POS_X = { hero: 160, enemy: 440 };
+const LOG_LINES = 4;
+const SKILL = SKILLS.perfurar;
+
+let root = null;
+let refs = {};
+let callbacks = {};
+let sprites = { hero: null, enemy: null };
+let actors = { hero: null, enemy: null };
+let vfx = new VfxManager();
+let torch = null;
+let panel = null;
+let rafId = null;
+let lastTime = 0;
+let active = false;
+let activeRole = null;
+let acting = false;
+let token = 0; // descarta cargas de encontros antigos
+
+const stat = (actor, key) => actor?.[key] ?? actor?.stats?.[key] ?? 0;
+const fileKey = (path) => path.split('/').pop().replace(/\.\w+$/, '');
+
+function template() {
+  const locked = `
+    <span class="skill-slot skill-slot--locked" title="Disponível na v2" aria-label="Habilidade travada (v2)">
+      <span aria-hidden="true">🔒</span><small>v2</small>
+    </span>`.repeat(3);
+  const equips = SPRITE_META.icons_equip_slots.order
+    .map((id) => `<span class="equip-slot equip-slot--${id}" title="Equipamento disponível na v2"><small>v2</small></span>`)
+    .join('');
+
+  return `
+    <header class="combat-top">
+      <canvas class="combat-torch" width="64" height="80" aria-hidden="true"></canvas>
+      <span class="combat-sun" aria-hidden="true">☀</span>
+      <strong class="combat-floor" data-ref="floor"></strong>
+      <span class="combat-biome" data-ref="biome"></span>
+      <span class="combat-chevrons" data-ref="chevrons" aria-hidden="true"></span>
+      <button type="button" class="combat-btn" data-ref="sound"></button>
+      <button type="button" class="combat-btn" data-ref="menu">Menu</button>
+    </header>
+    <div class="combat-arena">
+      <div id="combat-stage">
+        <canvas class="stage-bg" data-ref="bg" aria-hidden="true"></canvas>
+        <canvas class="stage-fx" data-ref="fx" role="img" aria-label="Combate"></canvas>
+        <div class="stage-vignette" aria-hidden="true"></div>
+        ${['hero', 'enemy'].map((role) => `
+          <img class="turn-marker turn-marker--${role}" data-ref="${role}Marker" src="${ASSETS.ui.icon_chevron_up}" alt="Turno ativo" hidden>
+          <div class="hp-bar hp-bar--${role}">
+            <span class="hp-name" data-ref="${role}Name"></span>
+            <span class="hp-track"><span class="hp-fill" data-ref="${role}Fill"></span></span>
+            <img class="hp-frame" src="${ASSETS.ui.bar_frame_hollow}" alt="">
+            <span class="hp-text" data-ref="${role}Hp"></span>
+          </div>`).join('')}
+      </div>
+    </div>
+    <footer class="combat-dock">
+      <section class="dock-hero">
+        <div class="dock-portrait">
+          <img class="dock-art" data-ref="portrait" alt="">
+          <img class="dock-frame" src="${ASSETS.ui.frame_square_hollow}" alt="">
+        </div>
+        <ul class="dock-stats" data-ref="stats"></ul>
+      </section>
+      <section class="dock-skills">
+        <button type="button" class="skill-slot skill-slot--main" data-ref="skill"
+          aria-keyshortcuts="1 Space" aria-describedby="skill-tip" disabled>
+          <img class="skill-icon" src="${SKILL.icon}" alt="">
+          <img class="skill-frame" src="${ASSETS.ui.slot_square_ornate}" alt="">
+          <span class="skill-name">${SKILL.name}</span>
+        </button>
+        <div class="skill-tip" id="skill-tip" role="tooltip">
+          <img src="${SKILL.altIcon}" alt="">
+          <p><strong>${SKILL.name}</strong><br>${SKILL.description}<br>
+          Ignora ${Math.round(SKILL.armorPiercing * 100)}% da proteção · +${SKILL.critBonus}% crítico<br>
+          <small>Atalhos: 1 ou Espaço</small></p>
+        </div>
+        ${locked}
+      </section>
+      <section class="dock-side">
+        <ul class="combat-log" data-ref="log" aria-live="polite"></ul>
+        <div class="dock-equips">${equips}</div>
+      </section>
+    </footer>
+  `;
+}
+
+function refreshSound() {
+  const muted = audioManager.isMuted();
+  refs.sound.textContent = muted ? 'Som: não' : 'Som: sim';
+  refs.sound.setAttribute('aria-pressed', String(!muted));
+}
+
+function refreshControls() {
+  if (!root) return;
+  refs.skill.disabled = acting || activeRole !== 'hero';
+  refs.heroMarker.hidden = activeRole !== 'hero';
+  refs.enemyMarker.hidden = activeRole !== 'enemy';
+}
+
+function refreshHp() {
+  for (const role of ['hero', 'enemy']) {
+    const actor = actors[role];
+    if (!actor) continue;
+    const hp = Math.max(0, stat(actor, 'hp'));
+    const max = stat(actor, 'maxHp') || hp || 1;
+    const text = `${hp}/${max}`;
+    if (refs[`${role}Hp`].textContent === text) continue;
+    refs[`${role}Hp`].textContent = text;
+    refs[`${role}Fill`].style.width = `${Math.min(100, (hp / max) * 100)}%`;
+  }
+}
+
+function refreshStats(hero) {
+  const range = hero.dmgRange ?? hero.stats?.dmgRange;
+  const rows = [
+    ['DMG', range ? range.join('–') : stat(hero, 'dmg')],
+    ['ACC', stat(hero, 'acc')],
+    ['CRIT', stat(hero, 'crit')],
+    ['DODGE', stat(hero, 'dodge')],
+    ['PROT', stat(hero, 'prot')],
+    ['SPD', stat(hero, 'spd')],
+  ];
+  refs.stats.replaceChildren(...rows.map(([label, value]) => {
+    const li = document.createElement('li');
+    li.textContent = `${label} ${value}`;
+    return li;
+  }));
+}
+
+function useSkill() {
+  if (!active || acting || activeRole !== 'hero') return;
+  audioManager.unlock();
+  callbacks.onSkill?.(SKILL.id);
+}
+
+function onKey(event) {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  const isSpace = event.code === 'Space';
+  if (!isSpace && event.key !== '1') return;
+  // não rouba teclas de campos nem o Espaço de outros botões
+  if (event.target.closest?.('input, select, textarea')) return;
+  const button = event.target.closest?.('button');
+  if (isSpace && button && button !== refs.skill) return;
+  event.preventDefault();
+  useSkill();
+}
+
+// Ajusta o buffer ao tamanho exibido (DPR) e devolve o contexto em coordenadas lógicas
+function prepare(canvas) {
+  const { clientWidth: width, clientHeight: height } = canvas;
+  if (!width || !height) return null;
+  const dpr = window.devicePixelRatio || 1;
+  const bufferW = Math.round(width * dpr);
+  const bufferH = Math.round(height * dpr);
+  const resized = canvas.width !== bufferW || canvas.height !== bufferH;
+  if (resized) {
+    canvas.width = bufferW;
+    canvas.height = bufferH;
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(bufferW / STAGE_W, 0, 0, bufferH / STAGE_H, 0, 0);
+  ctx.imageSmoothingQuality = 'high';
+  return { ctx, resized };
+}
+
+let bgDirty = true;
+
+function drawBackground() {
+  const target = prepare(refs.bg);
+  if (!target || (!target.resized && !bgDirty)) return;
+  bgDirty = false;
+  const { ctx } = target;
+  ctx.clearRect(0, 0, STAGE_W, STAGE_H);
+  if (!panel) return;
+  // "contain": o painel aparece inteiro, sem cortar teto nem chão
+  const scale = Math.min(STAGE_W / panel.width, STAGE_H / panel.height);
+  const w = panel.width * scale;
+  const h = panel.height * scale;
+  ctx.drawImage(panel, (STAGE_W - w) / 2, (STAGE_H - h) / 2, w, h);
+}
+
+function tick(now) {
+  const dt = Math.min(0.1, Math.max(0, (now - lastTime) / 1000));
+  lastTime = now;
+  const frozen = vfx.isInHitstop();
+  vfx.update(dt);
+  if (!frozen) {
+    sprites.hero?.update(dt);
+    sprites.enemy?.update(dt);
+  }
+  drawBackground();
+  const target = prepare(refs.fx);
+  if (target) {
+    const { ctx } = target;
+    ctx.clearRect(0, 0, STAGE_W, STAGE_H);
+    // o atacante é desenhado por último, à frente do alvo
+    const order = activeRole === 'hero' ? ['enemy', 'hero'] : ['hero', 'enemy'];
+    for (const role of order) sprites[role]?.draw(ctx, POS_X[role], GROUND_Y, BODY_H);
+    vfx.draw(ctx);
+  }
+  refreshHp();
+  rafId = requestAnimationFrame(tick);
+}
+
+function stopLoop() {
+  if (rafId !== null) cancelAnimationFrame(rafId);
+  rafId = null;
+}
+
+function startLoop() {
+  if (rafId !== null) return;
+  lastTime = performance.now();
+  rafId = requestAnimationFrame(tick);
+}
+
+function createSprite(entries, facing) {
+  const animations = {};
+  for (const [key, path, metaKey] of entries) {
+    const meta = SPRITE_META[metaKey];
+    if (path && meta) animations[key] = { path, meta };
+    else console.warn(`[combatUI] sprite ausente: ${metaKey}`);
+  }
+  return animations.idle ? new SpriteInstance({ animations, facing }) : null;
+}
+
+function playAttackAnim(role, skill, onStrike, onDone) {
+  const sprite = sprites[role];
+  acting = true;
+  refreshControls();
+  if (!sprite) {
+    onStrike?.();
+    onDone?.();
+    return;
+  }
+  if (role === 'hero') audioManager.unlock();
+  const direction = role === 'hero' ? 1 : -1;
+  const total = skill.totalFrames || 32;
+  const strikeFrame = skill.strikeFrame ?? Math.floor(total / 2);
+  let struck = false;
+  const strike = () => {
+    if (struck) return;
+    struck = true;
+    onStrike?.();
+  };
+  sprite.play(skill.animKey, {
+    loop: false,
+    onFrame: (frame) => {
+      const progress = Math.min(1, frame / Math.max(1, total - 1));
+      sprite.setOffset(direction * (skill.lungePx || 0) * Math.sin(Math.PI * progress), 0);
+      if (frame >= strikeFrame) strike();
+    },
+    onComplete: () => {
+      strike();
+      sprite.setOffset(0, 0);
+      sprite.play('idle');
+      onDone?.();
+    },
+  });
+}
+
+function playHitEffects(targetRole, result, skill) {
+  const x = POS_X[targetRole];
+  const y = GROUND_Y - BODY_H * 0.55;
+  if (!result.hit) {
+    vfx.spawnFloatingText(x, y - 40, 'ERROU', 'miss');
+    return;
+  }
+  if (skill?.vfxKey && ASSETS.vfx?.[skill.vfxKey]) {
+    vfx.playSpriteVfx(skill.vfxKey, x, y, 1, targetRole === 'hero');
+  } else {
+    vfx.playProceduralHit(x, y, skill?.vfxColor);
+  }
+  vfx.spawnFloatingText(x, y - 40, result.crit ? `${result.damage}!` : result.damage, result.crit ? 'crit' : 'dmg');
+  sprites[targetRole]?.triggerFlash();
+  vfx.triggerHitstop(result.crit ? 120 : 75);
+  vfx.triggerShake(refs.stage, result.crit ? 11 : 6, result.crit ? 260 : 180);
+}
+
+function setActiveActor(role) {
+  activeRole = role;
+  acting = role === null;
+  refreshControls();
+}
+
+function onLog(message, type = 'info') {
+  if (!root) return;
+  const li = document.createElement('li');
+  li.className = `log-${type}`;
+  li.textContent = message;
+  refs.log.append(li);
+  while (refs.log.children.length > LOG_LINES) refs.log.firstElementChild.remove();
+}
+
+const hooks = { playAttackAnim, playHitEffects, setActiveActor, onLog };
+
+export const CombatUI = {
+  // handlers: { onSkill(skillId), onMenu() }
+  mount(el, handlers = {}) {
+    this.onLeave();
+    root = el;
+    callbacks = handlers;
+    root.innerHTML = template();
+    refs = { torch: root.querySelector('.combat-torch'), stage: root.querySelector('#combat-stage') };
+    root.querySelectorAll('[data-ref]').forEach((node) => { refs[node.dataset.ref] = node; });
+    torch = new TorchAnimator(refs.torch);
+
+    refs.skill.addEventListener('click', useSkill);
+    refs.sound.addEventListener('click', () => {
+      audioManager.unlock();
+      audioManager.toggleMute();
+      refreshSound();
+    });
+    refs.menu.addEventListener('click', () => callbacks.onMenu?.());
+    refreshSound();
+  },
+
+  // data: retorno de TowerManager.prepareCurrentFloor() (+ hero opcional).
+  // Chamar ANTES de CombatEngine.startCombat(data.enemy).
+  async startEncounter({ floor, biomeInfo, enemy, hero = gameState.hero }) {
+    if (!root) return;
+    const current = ++token;
+    actors = { hero, enemy };
+    vfx = new VfxManager();
+    refs.stage.style.transform = '';
+    refs.log.replaceChildren();
+    activeRole = null;
+    acting = false;
+    panel = null;
+    bgDirty = true;
+
+    const { biome, variant, isFinalThrone } = biomeInfo;
+    refs.floor.textContent = `ANDAR -${Math.abs(floor)}`;
+    refs.biome.textContent = (isFinalThrone && biome.throneName) || biome.name;
+    refs.chevrons.classList.toggle('is-milestone', Boolean(enemy.isMilestone));
+    refs.heroName.textContent = hero.name;
+    refs.enemyName.textContent = enemy.title ? `${enemy.title} · ${enemy.name}` : enemy.name;
+    refs.heroHp.textContent = '';
+    refs.enemyHp.textContent = '';
+    refs.portrait.src = hero.sprites.portrait;
+    refs.portrait.alt = `Retrato: ${hero.name}`;
+    refreshStats(hero);
+    refreshHp();
+    refreshControls();
+
+    const { idle, attack_perfurar: thrust } = hero.sprites;
+    sprites = {
+      hero: createSprite([
+        ['idle', idle, fileKey(idle)],
+        ['attack_perfurar', thrust, fileKey(thrust)],
+      ], 'right'),
+      enemy: createSprite([
+        ['idle', enemy.sprites.idle, enemy.id],
+        ['attack', enemy.sprites.attack, `${enemy.id}_attack`],
+      ], 'left'),
+    };
+
+    const [image] = await Promise.all([
+      getBiomePanelCanvas(biome.id, variant).catch((error) => {
+        console.warn('[combatUI] fundo indisponível', error);
+        return null;
+      }),
+      sprites.hero?.load(),
+      sprites.enemy?.load(),
+    ]);
+    if (current !== token) return;
+    panel = image;
+    bgDirty = true;
+  },
+
+  onEnter() {
+    if (!root || active) return;
+    active = true;
+    bgDirty = true;
+    refreshSound();
+    window.addEventListener('keydown', onKey);
+    torch.start();
+    startLoop();
+  },
+
+  onLeave() {
+    active = false;
+    window.removeEventListener('keydown', onKey);
+    stopLoop();
+    torch?.stop();
+    if (refs.stage) refs.stage.style.transform = '';
+  },
+
+  getCombatHooks() {
+    return hooks;
+  },
+};
