@@ -37,10 +37,12 @@ export const ASSETS = {
   },
   vfx: {
     vfx_perfurar_hit: `${VFX}skill_perfurar_vfx.png`,
+    vfx_slime_acid: `${VFX}skill_corrosive_acid_vfx.png`,
+    vfx_espectro_drain: `${VFX}skill_soul_slash_vfx.png`,
   },
   enemies: {
     slime: { idle: `${ENEMIES}slime_idle.png`, attack: `${SKILLS}slime_skill_corrosive_acid.png` },
-    morto_vivo: { idle: `${ENEMIES}undead_idle.png`, attack: `${SKILLS}undead_skill_blood_spit.png` },
+    morto_vivo: { idle: `${ENEMIES}undead_idle.png`, attack: `${SKILLS}undead_skill_blood_claw.png` },
     espectro: { idle: `${ENEMIES}sombra_Idle.png`, attack: `${SKILLS}sombra_skill_soul_slash.png` },
     esqueleto: { idle: `${ENEMIES}skeleton_Idle.png`, attack: `${SKILLS}skeleton_skill_shriveled_cut.png` },
     armadura_viva: { idle: `${ENEMIES}live_armor_idle.png`, attack: `${SKILLS}live_armor_skill_bone_crusher.png` },
@@ -69,9 +71,9 @@ const sheet = (cols, rows, fps) => ({
   cleanWhiteBg: false,
 });
 
-// Personagens: grade 4 colunas x 3 linhas
-const charSheet = (fps) => sheet(4, 3, fps);
-const enemySheet = () => charSheet(10);
+// Sprites de personagens e VFX: 32 frames em grade 8x4
+const idleSheet = () => sheet(8, 4, 18);
+const fxSheet = () => sheet(8, 4, 24);
 
 // Tiras de ícones estáticos (fps 0)
 const strip = (cols) => sheet(cols, 1, 0);
@@ -83,14 +85,21 @@ export const SPRITE_META = {
   icons_medallions: { ...strip(3), order: ['stone', 'gold', 'combat'] },
   icons_combat_skull: { ...strip(2), order: ['sword', 'skull'] },
   icons_descend_chevrons: { ...strip(2), order: ['gold', 'red'] },
-  bastard_idle: charSheet(6),
-  bastard_skill_perfurar: charSheet(12),
-  vfx_perfurar_hit: sheet(4, 1, 14),
-  slime: enemySheet(),
-  morto_vivo: enemySheet(),
-  espectro: enemySheet(),
-  esqueleto: enemySheet(),
-  armadura_viva: enemySheet(),
+  bastard_idle: idleSheet(),
+  bastard_skill_perfurar: fxSheet(),
+  vfx_perfurar_hit: fxSheet(),
+  vfx_slime_acid: fxSheet(),
+  vfx_espectro_drain: fxSheet(),
+  slime: idleSheet(),
+  slime_attack: fxSheet(),
+  morto_vivo: idleSheet(),
+  morto_vivo_attack: fxSheet(),
+  espectro: idleSheet(),
+  espectro_attack: fxSheet(),
+  esqueleto: idleSheet(),
+  esqueleto_attack: fxSheet(),
+  armadura_viva: idleSheet(),
+  armadura_viva_attack: fxSheet(),
 };
 
 export function getBiomeTriptychPath(biomeId) {
