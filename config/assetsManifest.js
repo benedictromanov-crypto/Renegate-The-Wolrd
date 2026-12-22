@@ -94,7 +94,7 @@ export const SPRITE_META = {
   icons_medallions: { ...strip(3), order: ['stone', 'gold', 'combat'] },
   icons_combat_skull: { ...strip(2), order: ['sword', 'skull'] },
   icons_descend_chevrons: { ...strip(2), order: ['gold', 'red'] },
-  bastardo_idle: { mode: 'frames', totalFrames: 12, fps: 10, aspect: 1, cleanWhiteBg: true },
+  bastardo_idle: { mode: 'frames', totalFrames: 12, fps: 5, aspect: 1, cleanWhiteBg: true, crossfade: true },
   bastard_skill_perfurar: fxSheet(),
   vfx_perfurar_hit: fxSheet(),
   vfx_slime_acid: fxSheet(),

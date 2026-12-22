@@ -168,10 +168,7 @@ export class SpriteInstance {
     if (sheet.frames) {
       img = sheet.frames[frame % sheet.frames.length];
       rect = { x: 0, y: 0, w: imgW(img), h: imgH(img) };
-      dh = targetHeight / sheet.bodyRatio;
-      dw = dh * (rect.w / rect.h);
-      // Pés reais de cada frame no chão
-      dy = -(alphaBBox(img, { cols: 1, rows: 1 }, 0).bottom / Math.floor(rect.h)) * dh;
+      ({ dw, dh, dy } = this.frameLayout(img, sheet, targetHeight));
     } else {
       img = sheet.img;
       const scale = targetHeight / sheet.bodyH;
@@ -186,8 +183,32 @@ export class SpriteInstance {
     ctx.translate(anchorX + this.offsetX, anchorY + this.offsetY);
     if (this.facing === 'left') ctx.scale(-1, 1);
     ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, dx, dy, dw, dh);
+    if (active && meta.mode === 'frames' && meta.crossfade === true) {
+      this.drawCrossfade(ctx, sheet, targetHeight);
+    }
     if (this.flashMs > 0) ctx.drawImage(this.whiteFrame(img, rect), dx, dy, dw, dh);
     ctx.restore();
+  }
+
+  // Tamanho e posição de um frame individual, com os pés reais no chão
+  frameLayout(img, sheet, targetHeight) {
+    const dh = targetHeight / sheet.bodyRatio;
+    const dw = dh * (imgW(img) / imgH(img));
+    const dy = -(alphaBBox(img, { cols: 1, rows: 1 }, 0).bottom / Math.floor(imgH(img))) * dh;
+    return { dw, dh, dy };
+  }
+
+  // Próximo frame por cima do atual (opaco), com alpha = progresso do frame
+  drawCrossfade(ctx, sheet, targetHeight) {
+    const { frame, time, loop, done, fps = sheet.meta.fps } = this.current;
+    const count = sheet.frames.length;
+    if (done || count < 2 || !(fps > 0) || (!loop && frame >= count - 1)) return;
+    const img = sheet.frames[(frame + 1) % count];
+    const { dw, dh, dy } = this.frameLayout(img, sheet, targetHeight);
+    const alpha = ctx.globalAlpha;
+    ctx.globalAlpha = alpha * Math.min(1, time * fps);
+    ctx.drawImage(img, -dw / 2, dy, dw, dh);
+    ctx.globalAlpha = alpha;
   }
 
   whiteFrame(img, rect) {
