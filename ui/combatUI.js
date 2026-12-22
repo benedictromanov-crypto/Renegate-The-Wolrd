@@ -1,5 +1,6 @@
 // Tela de combate (monta em #screen-combat)
 import { ASSETS, SPRITE_META } from '../config/assetsManifest.js';
+import { HEROES } from '../data/heroes.js';
 import { SKILLS } from '../data/skills.js';
 import { gameState } from '../engine/gameState.js';
 import { SpriteInstance, TorchAnimator } from '../engine/spriteAnimator.js';
@@ -32,7 +33,7 @@ let acting = false;
 let token = 0; // descarta cargas de encontros antigos
 
 const stat = (actor, key) => actor?.[key] ?? actor?.stats?.[key] ?? 0;
-const fileKey = (path) => path.split('/').pop().replace(/\.\w+$/, '');
+const fileKey = (path) => (Array.isArray(path) ? 'bastardo_idle' : path.split('/').pop().replace(/\.\w+$/, ''));
 
 function template() {
   const locked = `
@@ -357,7 +358,8 @@ export const CombatUI = {
     refreshHp();
     refreshControls();
 
-    const { idle, attack_perfurar: thrust } = hero.sprites;
+    // Sprites sempre do template: saves antigos guardam o caminho da folha velha
+    const { idle, attack_perfurar: thrust } = HEROES[hero.id]?.sprites ?? hero.sprites;
     sprites = {
       hero: createSprite([
         ['idle', idle, fileKey(idle)],

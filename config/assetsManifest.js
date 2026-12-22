@@ -28,7 +28,7 @@ export const ASSETS = {
   },
   hero: {
     portrait: `${HERO}bastard_portrait.png`,
-    idle: `${HERO}bastard_idle.png`,
+    idle: Array.from({ length: 12 }, (_, i) => `${HERO}bastard_idle_${String(i + 1).padStart(2, '0')}.png`),
   },
   skills: {
     bastard_skill_perfurar: `${SKILLS}bastard_skill_perfurar.png`,
@@ -94,7 +94,7 @@ export const SPRITE_META = {
   icons_medallions: { ...strip(3), order: ['stone', 'gold', 'combat'] },
   icons_combat_skull: { ...strip(2), order: ['sword', 'skull'] },
   icons_descend_chevrons: { ...strip(2), order: ['gold', 'red'] },
-  bastard_idle: idleSheet(),
+  bastardo_idle: { mode: 'frames', totalFrames: 12, fps: 10, aspect: 1, cleanWhiteBg: true },
   bastard_skill_perfurar: fxSheet(),
   vfx_perfurar_hit: fxSheet(),
   vfx_slime_acid: fxSheet(),

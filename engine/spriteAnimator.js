@@ -66,7 +66,7 @@ export class SpriteInstance {
   constructor({ animations, facing = 'right' }) {
     this.animations = animations;
     this.facing = facing; // 'right' = arte original; 'left' = espelhada
-    this.sheets = {}; // key -> { img, meta, bodyH, baselines }
+    this.sheets = {}; // key -> { img, meta, bodyH, baselines } ou { frames, meta, bodyRatio }
     this.offsetX = 0;
     this.offsetY = 0;
     this.flashMs = 0;
@@ -77,6 +77,10 @@ export class SpriteInstance {
   async load() {
     await Promise.all(
       Object.entries(this.animations).map(async ([key, { path, meta }]) => {
+        if (Array.isArray(path) || meta.mode === 'frames') {
+          await this.loadFrames(key, [path].flat(), meta);
+          return;
+        }
         const img = await loadImage(path, { cleanWhiteBg: Boolean(meta.cleanWhiteBg) });
         if (!img) return;
         const grid = fitGrid(meta, img);
@@ -95,6 +99,21 @@ export class SpriteInstance {
       }),
     );
     return this;
+  }
+
+  // Sequência de imagens individuais (um frame por arquivo)
+  async loadFrames(key, paths, meta) {
+    const cleanWhiteBg = Boolean(meta.cleanWhiteBg);
+    const loaded = await Promise.all(paths.map((p) => loadImage(p, { cleanWhiteBg })));
+    const frames = loaded.filter(Boolean);
+    if (frames.length < paths.length) {
+      console.warn(`[spriteAnimator] ${key}: ${frames.length}/${paths.length} frames carregados`);
+    }
+    if (!frames.length) return;
+    // Escala única, medida no 1º frame válido: o herói não pula nem encolhe
+    const box = alphaBBox(frames[0], { cols: 1, rows: 1 }, 0);
+    const bodyRatio = (box.bottom - box.top) / Math.floor(imgH(frames[0]));
+    this.sheets[key] = { frames, meta: { ...meta, totalFrames: frames.length }, bodyRatio };
   }
 
   play(animKey, { loop = true, fps, onFrame, onComplete } = {}) {
@@ -138,19 +157,30 @@ export class SpriteInstance {
     const active = this.sheets[this.current.key];
     const sheet = active ?? this.sheets.idle;
     if (!sheet) return;
-    const { img, meta, bodyH, baselines } = sheet;
+    const { meta } = sheet;
     const frame = active ? this.current.frame : 0;
+    let img;
+    let rect;
+    let dw;
+    let dh;
+    let dy;
 
-    // referenceH vem do idle; resRatio compensa folhas em outra resolução
-    const referenceH = this.sheets.idle?.bodyH ?? bodyH;
-    const resRatio = bodyH / referenceH;
-    const scale = targetHeight / (referenceH * resRatio);
-
-    const rect = frameRect(img, meta, frame);
-    const dw = rect.w * scale;
-    const dh = rect.h * scale;
+    if (sheet.frames) {
+      img = sheet.frames[frame % sheet.frames.length];
+      rect = { x: 0, y: 0, w: imgW(img), h: imgH(img) };
+      dh = targetHeight / sheet.bodyRatio;
+      dw = dh * (rect.w / rect.h);
+      // Pés reais de cada frame no chão
+      dy = -(alphaBBox(img, { cols: 1, rows: 1 }, 0).bottom / Math.floor(rect.h)) * dh;
+    } else {
+      img = sheet.img;
+      const scale = targetHeight / sheet.bodyH;
+      rect = frameRect(img, meta, frame);
+      dw = rect.w * scale;
+      dh = rect.h * scale;
+      dy = -sheet.baselines[Math.floor(frame / meta.cols)] * scale;
+    }
     const dx = -dw / 2;
-    const dy = -baselines[Math.floor(frame / meta.cols)] * scale;
 
     ctx.save();
     ctx.translate(anchorX + this.offsetX, anchorY + this.offsetY);

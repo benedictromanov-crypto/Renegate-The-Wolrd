@@ -56,7 +56,7 @@ function injectStyles() {
 // A chave do SPRITE_META é o nome do arquivo (ex.: bastard_idle)
 function createSprite() {
   const path = HERO.sprites.idle;
-  const key = path.split('/').pop().replace(/\.\w+$/, '');
+  const key = Array.isArray(path) ? 'bastardo_idle' : path.split('/').pop().replace(/\.\w+$/, '');
   const meta = SPRITE_META[key];
   if (!meta) {
     console.warn(`[heroSelectUI] SPRITE_META ausente: ${key}`);
