@@ -1,73 +1,90 @@
-// Manifesto de assets do Abyssal Tower
+// Manifesto de assets do Abyssal Tower (nomes idênticos aos do repositório: maiúsculas e espaços contam)
 const UI = 'assets/ui/';
 const HERO = 'assets/hero/';
 const SKILLS = 'assets/skills/';
 const VFX = 'assets/vfx/';
 const ENEMIES = 'assets/enemies/';
 const DEATHS = 'assets/deaths/';
+const BIOMES = 'assets/biomes/';
 
 export const ASSETS = {
   ui: {
-    panel_stone_grid: `${UI}panel_stone_grid.png`,
-    panel_ornate_wide: `${UI}panel_ornate_wide.png`,
-    bar_slate_wide: `${UI}bar_slate_wide.png`,
-    bar_thin_dark: `${UI}bar_thin_dark.png`,
-    divider_ornate: `${UI}divider_ornate.png`,
-    frame_square_hollow: `${UI}frame_square_hollow.png`,
-    slot_square_ornate: `${UI}slot_square_ornate.png`,
-    bar_frame_hollow: `${UI}bar_frame_hollow.png`,
-    torch_idle: `${UI}torch_idle.png`,
-    icons_stats_strip: `${UI}icons_stats_strip.png`,
-    icons_equip_slots: `${UI}icons_equip_slots.png`,
-    icons_combat_skull: `${UI}icons_combat_skull.png`,
-    icons_descend_chevrons: `${UI}icons_descend_chevrons.png`,
-    icon_chevron_up: `${UI}icon_chevron_up.png`,
-    icons_medallions: `${UI}icons_medallions.png`,
-    bg_menu_crypt: `${UI}bg_menu_crypt.png`, // opcional
+    panel_stone_grid: `${UI}Trilha_Fundo.jpg`,
+    panel_ornate_wide: `${UI}Log_Panel.png`,
+    bar_slate_wide: `${UI}Hud_Panel.jpg`,
+    bar_thin_dark: `${UI}Top_Banner.png`,
+    divider_ornate: `${UI}Divider.png`,
+    frame_square_hollow: `${UI}Portrait_Frame.png`,
+    slot_square_ornate: `${UI}Slot_Frame.png`,
+    bar_frame_hollow: `${UI}Hp_Frame.png`,
+    torch_idle: `${UI}Tocha_icon.png`,
+    icons_stats_strip: `${UI}Icon_Stats.png`,
+    icons_equip_slots: `${UI}Equip_Slots.png`,
+    icons_combat_skull: `${UI}Turn_Icon.png`,
+    icons_descend_chevrons: `${UI}Marcador_Turno.png`,
+    icon_chevron_up: `${UI}Turn_Marker.png`,
+    icons_medallions: `${UI}Floor_Nodes.png`,
+    bg_menu_crypt: null, // opcional, ainda sem arquivo
   },
   hero: {
-    bastardo_portrait: `${HERO}bastardo_portrait.png`,
-    bastardo_idle: `${HERO}bastardo_idle.png`,
-    bastardo_attack_perfurar: `${HERO}bastardo_attack_perfurar.png`,
+    portrait: `${HERO}bastard_portrait.png`,
+    idle: `${HERO}bastard_idle.png`,
   },
   skills: {
-    perfurar_escudo: `${SKILLS}perfurar_escudo.png`,
-    perfurar_armadura: `${SKILLS}perfurar_armadura.png`,
+    bastard_skill_perfurar: `${SKILLS}bastard_skill_perfurar.png`,
+    perfurar_escudo: `${UI}Attack_Perfurar.png`,
+    perfurar_armadura: `${UI}Skill_Perfurar_Icone.png`,
   },
   vfx: {
-    vfx_perfurar_hit: `${VFX}vfx_perfurar_hit.png`,
+    vfx_perfurar_hit: `${VFX}skill_perfurar_vfx.png`,
   },
   enemies: {
-    slime: { idle: `${ENEMIES}slime_idle.png`, attack: `${ENEMIES}slime_attack.png` },
-    morto_vivo: { idle: `${ENEMIES}morto_vivo_idle.png`, attack: `${ENEMIES}morto_vivo_attack.png` },
-    espectro: { idle: `${ENEMIES}espectro_idle.png`, attack: `${ENEMIES}espectro_attack.png` },
-    esqueleto: { idle: `${ENEMIES}esqueleto_idle.png`, attack: `${ENEMIES}esqueleto_attack.png` },
-    armadura_viva: { idle: `${ENEMIES}armadura_viva_idle.png`, attack: `${ENEMIES}armadura_viva_attack.png` },
+    slime: { idle: `${ENEMIES}slime_idle.png`, attack: `${SKILLS}slime_skill_corrosive_acid .png` },
+    morto_vivo: { idle: `${ENEMIES}undead_idle.png`, attack: `${SKILLS}undead_skill_blood_spit .png` },
+    espectro: { idle: `${ENEMIES}sombra_Idle.png`, attack: `${SKILLS}sombra_skill_soul_slash.png` },
+    esqueleto: { idle: `${ENEMIES}skeleton_Idle.png`, attack: `${SKILLS}skeleton_skill_shriveled_cut .png` },
+    armadura_viva: { idle: `${ENEMIES}live_armor_idle.png`, attack: `${SKILLS}live_armor_skill_bone_crusher.png` },
   },
   deaths: {
-    slime: `${DEATHS}death_slime.png`,
-    morto_vivo: `${DEATHS}death_morto_vivo.png`,
-    espectro: `${DEATHS}death_espectro.png`,
-    esqueleto: `${DEATHS}death_esqueleto.png`,
-    armadura_viva: `${DEATHS}death_armadura_viva.png`,
+    slime: `${DEATHS}slime_bastard_death.jpg`,
+    morto_vivo: `${DEATHS}undead_bastard_death.jpg`,
+    espectro: `${DEATHS}sombra_bastard_death.jpg`,
+    esqueleto: `${DEATHS}skeleton_bastard_death.jpg`,
+    armadura_viva: `${DEATHS}live_armor_bastard_death.jpg`,
   },
+  biomes: Object.fromEntries(
+    [
+      'b01_ruinas', 'b02_esgotos', 'b03_ossario', 'b04_floresta', 'b05_prisao',
+      'b06_forjas', 'b07_catedral', 'b08_arquivo', 'b09_carne', 'b10_coracao',
+    ].map((id) => [id, `${BIOMES}${id}.jpg`]),
+  ),
 };
 
+// As imagens PNG já têm transparência, por isso cleanWhiteBg fica desligado
 const sheet = (cols, rows, fps) => ({
   cols,
   rows,
   totalFrames: cols * rows,
   fps,
-  cleanWhiteBg: true,
+  cleanWhiteBg: false,
 });
 
-// Inimigos: grade 4x3 = 4 linhas x 3 colunas
-const enemySheet = () => sheet(3, 4, 10);
+// Personagens: grade 4 colunas x 3 linhas
+const charSheet = (fps) => sheet(4, 3, fps);
+const enemySheet = () => charSheet(10);
+
+// Tiras de ícones estáticos (fps 0)
+const strip = (cols) => sheet(cols, 1, 0);
 
 export const SPRITE_META = {
   torch_idle: sheet(4, 1, 8),
-  bastardo_idle: sheet(4, 1, 6),
-  bastardo_attack_perfurar: sheet(5, 1, 12),
+  icons_stats_strip: { ...strip(8), order: ['hp', 'recurso', 'acc', 'crit', 'dmg', 'dodge', 'prot', 'spd'] },
+  icons_equip_slots: { ...strip(3), order: ['weapon', 'armor', 'ring'] },
+  icons_medallions: { ...strip(3), order: ['stone', 'gold', 'combat'] },
+  icons_combat_skull: { ...strip(2), order: ['sword', 'skull'] },
+  icons_descend_chevrons: { ...strip(2), order: ['gold', 'red'] },
+  bastard_idle: charSheet(6),
+  bastard_skill_perfurar: charSheet(12),
   vfx_perfurar_hit: sheet(4, 1, 14),
   slime: enemySheet(),
   morto_vivo: enemySheet(),
@@ -77,5 +94,5 @@ export const SPRITE_META = {
 };
 
 export function getBiomeTriptychPath(biomeId) {
-  return `assets/biomes/${biomeId}.png`;
+  return `${BIOMES}${biomeId}.jpg`;
 }
