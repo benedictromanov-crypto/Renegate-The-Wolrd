@@ -39,6 +39,9 @@ export const ASSETS = {
     vfx_perfurar_hit: `${VFX}skill_perfurar_vfx.png`,
     vfx_slime_acid: `${VFX}skill_corrosive_acid_vfx.png`,
     vfx_espectro_drain: `${VFX}skill_soul_slash_vfx.png`,
+    vfx_vault_breaker: `${VFX}vault_breaker_spike_eruption_vfx.png`,
+    vfx_ashen_flare: `${VFX}ashen_skull_flare_vfx.png`,
+    vfx_crimson_volley: `${VFX}burial_cocoon_crimson_thread_volley_vfx.png`,
   },
   enemies: {
     slime: { idle: `${ENEMIES}slime_idle.png`, attack: `${SKILLS}slime_skill_corrosive_acid.png` },
@@ -46,6 +49,9 @@ export const ASSETS = {
     espectro: { idle: `${ENEMIES}sombra_Idle.png`, attack: `${SKILLS}sombra_skill_soul_slash.png` },
     esqueleto: { idle: `${ENEMIES}skeleton_Idle.png`, attack: `${SKILLS}skeleton_skill_shriveled_cut.png` },
     armadura_viva: { idle: `${ENEMIES}live_armor_idle.png`, attack: `${SKILLS}live_armor_skill_bone_crusher.png` },
+    gargula_pilar: { idle: `${ENEMIES}the_living_pillar_gargoyle_idle.png`, attack: `${SKILLS}the_living_pillar_gargoyle_vault_breaker_spike_eruption.png` },
+    turiferario_ruinas: { idle: `${ENEMIES}the_ruin_censer_bearer_idle.png`, attack: `${SKILLS}the_ruin_censer_bearer_ashen_skull_flare.png` },
+    tecela_mortalha: { idle: `${ENEMIES}the_shroud_weaver_arachnid_idle.png`, attack: `${SKILLS}the_shroud_weaver_arachnid_burial_cocoon_crimson_thread_volley.png` },
   },
   deaths: {
     slime: `${DEATHS}slime_bastard_death.jpg`,
@@ -53,6 +59,9 @@ export const ASSETS = {
     espectro: `${DEATHS}sombra_bastard_death.jpg`,
     esqueleto: `${DEATHS}skeleton_bastard_death.jpg`,
     armadura_viva: `${DEATHS}live_armor_bastard_death.jpg`,
+    gargula_pilar: `${DEATHS}the_living_pillar_gargoyle_bastard_death.jpg`,
+    turiferario_ruinas: `${DEATHS}the_ruin_censer_bearer_bastard_death.jpg`,
+    tecela_mortalha: `${DEATHS}the_shroud_weaver_arachnid_bastard_death.jpg`,
   },
   biomes: Object.fromEntries(
     [
@@ -100,6 +109,15 @@ export const SPRITE_META = {
   esqueleto_attack: fxSheet(),
   armadura_viva: idleSheet(),
   armadura_viva_attack: fxSheet(),
+  vfx_vault_breaker: fxSheet(),
+  vfx_ashen_flare: fxSheet(),
+  vfx_crimson_volley: fxSheet(),
+  gargula_pilar: idleSheet(),
+  gargula_pilar_attack: fxSheet(),
+  turiferario_ruinas: idleSheet(),
+  turiferario_ruinas_attack: fxSheet(),
+  tecela_mortalha: idleSheet(),
+  tecela_mortalha_attack: fxSheet(),
 };
 
 export function getBiomeTriptychPath(biomeId) {

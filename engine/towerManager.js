@@ -6,14 +6,15 @@ import { eventBus } from './eventBus.js';
 import { loadSave, saveProgress, saveCurrentRun, clearCurrentRun } from './storage.js';
 
 const FINAL_FLOOR = 100;
+const RUINS_ID = 'b01_ruinas';
+const RUINS_LAST_FLOOR = 9;
 const ELITES = ['armadura_viva', 'esqueleto', 'espectro'];
 const ALL_ENEMIES = Array.isArray(ENEMIES)
   ? ENEMIES
   : Object.entries(ENEMIES).map(([id, e]) => ({ id, ...e }));
 
 function fitsFloor(enemy, abs) {
-  const [min, max] = enemy.floors ?? enemy.floorRange ?? [enemy.minFloor, enemy.maxFloor];
-  return abs >= Math.abs(min ?? 1) && abs <= Math.abs(max ?? FINAL_FLOOR);
+  return abs >= (enemy.minAbsFloor ?? 1) && abs <= (enemy.maxAbsFloor ?? FINAL_FLOOR);
 }
 
 function weightedPick(list, weights) {
@@ -49,14 +50,15 @@ export const TowerManager = {
 
   getEnemyPoolForFloor(floor) {
     const abs = Math.abs(floor);
-    let pool = ALL_ENEMIES.filter((e) => fitsFloor(e, abs));
+    // Trava rígida: -1 a -9 só exclusivos das Ruínas; do -10 em diante, nunca eles
+    const isRuins = abs <= RUINS_LAST_FLOOR;
+    const allowed = ALL_ENEMIES.filter((e) => Boolean(e.exclusiveBiomes?.includes(RUINS_ID)) === isRuins);
+    let pool = allowed.filter((e) => fitsFloor(e, abs));
     if (abs % 10 === 0) {
-      const elites = ALL_ENEMIES.filter((e) => ELITES.includes(e.id));
-      const eligible = elites.filter((e) => fitsFloor(e, abs));
-      if (eligible.length) pool = eligible;
-      else if (elites.length) pool = elites;
+      const elites = pool.filter((e) => ELITES.includes(e.id));
+      if (elites.length) pool = elites;
     }
-    if (!pool.length) pool = ALL_ENEMIES;
+    if (!pool.length) pool = allowed;
 
     const info = getBiomeInfoForFloor(floor, gameState.biomeOrder);
     const biome = info?.biome ?? BIOMES[info?.biomeId] ?? info;

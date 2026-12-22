@@ -25,6 +25,21 @@ export const DEATH_QUOTES = {
     'Não havia ninguém dentro da armadura. Nem rosto para suplicar, nem coração para comover.',
     'O estrondo ecoa pelos salões: metal triunfante sobre ossos estilhaçados.',
   ],
+  gargula_pilar: [
+    'A pedra suportou o teto por mil anos. Suportar o seu peso, por um instante, foi nada.',
+    'Aquilo que parecia ornamento abriu os olhos, e a abóbada reclamou mais um corpo.',
+    'Esmagado sob a paciência do granito, que não sente pressa nem remorso.',
+  ],
+  turiferario_ruinas: [
+    'O incenso sobe, a cinza desce, e a sua missa fúnebre termina antes da primeira prece.',
+    'Ele balançou o turíbulo como quem abençoa. Era, afinal, uma extrema-unção.',
+    'Caveiras em brasa iluminaram as ruínas por um momento. Depois, apenas fuligem.',
+  ],
+  tecela_mortalha: [
+    'Fio por fio, a mortalha foi tecida. A medida era exatamente a sua.',
+    'O casulo se fecha, macio como um berço e silencioso como um túmulo.',
+    'Quanto mais lutou, mais se enredou. A tecelã agradece o entusiasmo.',
+  ],
   default: [
     'A torre reclama o que sempre foi seu.',
     'Mais uma tocha se apaga nas profundezas, e a escuridão não sente falta da luz.',

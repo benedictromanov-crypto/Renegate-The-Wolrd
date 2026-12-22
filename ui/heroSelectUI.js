@@ -2,11 +2,12 @@
 import { ASSETS, SPRITE_META } from '../config/assetsManifest.js';
 import { HEROES } from '../data/heroes.js';
 import { SKILLS } from '../data/skills.js';
+import { ENEMIES } from '../data/enemies.js';
 import { SpriteInstance } from '../engine/spriteAnimator.js';
 import { loadSave, updatePrefs } from '../engine/storage.js';
 
 const HERO = HEROES.guerreiro_bastardo;
-const CODEX_TOTAL = Object.keys(ASSETS.enemies).length;
+const CODEX_TOTAL = Object.keys(ENEMIES).length;
 const STAT_LABELS = {
   hp: 'HP', recurso: 'Recurso', acc: 'ACC', crit: 'CRIT',
   dmg: 'DMG', dodge: 'DODGE', prot: 'PROT', spd: 'SPD',
@@ -115,7 +116,7 @@ function refresh() {
   refs.continue.hidden = !hasRun;
   if (hasRun) refs.continue.textContent = `CONTINUAR (-${Math.abs(run.tower?.currentFloor ?? 1)})`;
 
-  const deaths = Math.min(Object.keys(save.codex).length, CODEX_TOTAL);
+  const deaths = Object.keys(save.codex).filter((id) => Object.hasOwn(ENEMIES, id)).length;
   refs.codex.textContent = `CÓDICE DE MORTES (${deaths}/${CODEX_TOTAL})`;
 
   // Os andares são negativos; compara sempre em valor absoluto

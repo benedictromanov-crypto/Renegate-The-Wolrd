@@ -15,7 +15,7 @@ const biome = (id, name, weights, extra = {}) => ({
 
 // Ordem canônica, do andar -1 ao -100
 export const BIOMES = [
-  biome('b01_ruinas', 'Criptas do Limiar', { morto_vivo: 4, slime: 3, esqueleto: 3 }),
+  biome('b01_ruinas', 'Criptas do Limiar', { gargula_pilar: 3, turiferario_ruinas: 3, tecela_mortalha: 4 }),
   biome('b02_esgotos', 'Esgotos da Peste', { slime: 5, morto_vivo: 4, esqueleto: 1 }),
   biome('b03_ossario', 'Ossário Silencioso', { esqueleto: 5, espectro: 3, morto_vivo: 2 }),
   biome('b04_floresta', 'Floresta Petrificada', { slime: 3, espectro: 3, morto_vivo: 3, esqueleto: 1 }),
