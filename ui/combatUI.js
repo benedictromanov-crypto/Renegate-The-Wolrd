@@ -237,7 +237,7 @@ function createSprite(entries, facing) {
     if (path && meta) animations[key] = { path, meta };
     else console.warn(`[combatUI] sprite ausente: ${metaKey}`);
   }
-  return animations.idle ? new SpriteInstance({ animations, facing }) : null;
+  return animations.idle ? new SpriteInstance({ animations, facing, nativeFacing: facing }) : null;
 }
 
 function playAttackAnim(role, skill, onStrike, onDone) {

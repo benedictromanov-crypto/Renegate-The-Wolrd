@@ -63,9 +63,10 @@ function alphaBBox(img, meta, index) {
 }
 
 export class SpriteInstance {
-  constructor({ animations, facing = 'right' }) {
+  constructor({ animations, facing = 'right', nativeFacing = 'right' }) {
     this.animations = animations;
-    this.facing = facing; // 'right' = arte original; 'left' = espelhada
+    this.facing = facing; // lado para onde deve olhar
+    this.nativeFacing = nativeFacing; // lado para onde a arte foi desenhada
     this.sheets = {}; // key -> { img, meta, bodyH, baselines } ou { frames, meta, bodyRatio }
     this.offsetX = 0;
     this.offsetY = 0;
@@ -181,7 +182,9 @@ export class SpriteInstance {
 
     ctx.save();
     ctx.translate(anchorX + this.offsetX, anchorY + this.offsetY);
-    if (this.facing === 'left') ctx.scale(-1, 1);
+    // meta.flipX: sprite desenhado ao contrário do padrão
+    const mirrored = (this.facing !== this.nativeFacing) !== Boolean(meta.flipX);
+    if (mirrored) ctx.scale(-1, 1);
     ctx.drawImage(img, rect.x, rect.y, rect.w, rect.h, dx, dy, dw, dh);
     if (active && meta.mode === 'frames' && meta.crossfade === true) {
       this.drawCrossfade(ctx, sheet, targetHeight);
