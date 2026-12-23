@@ -126,7 +126,7 @@ export const SPRITE_META = {
   gargula_pilar_attack: enemyAttack(),
   turiferario_ruinas: enemyIdle(),
   turiferario_ruinas_attack: enemyAttack(),
-  tecela_mortalha: enemyIdle(),
+  tecela_mortalha: { mode: 'frames', totalFrames: 12, fps: 10, aspect: 1, crossfade: false, cleanWhiteBg: true },
   tecela_mortalha_attack: enemyAttack(),
 };
 
