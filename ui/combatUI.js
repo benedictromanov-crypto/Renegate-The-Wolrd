@@ -34,7 +34,6 @@ let acting = false;
 let token = 0; // descarta cargas de encontros antigos
 
 const stat = (actor, key) => actor?.[key] ?? actor?.stats?.[key] ?? 0;
-const fileKey = (path) => (Array.isArray(path) ? 'bastardo_idle' : path.split('/').pop().replace(/\.\w+$/, ''));
 
 function template() {
   const locked = `
@@ -389,8 +388,8 @@ export const CombatUI = {
     const enemyArt = ENEMIES[enemy.id]?.sprites ?? enemy.sprites;
     sprites = {
       hero: createSprite([
-        ['idle', idle, fileKey(idle)],
-        ['attack_perfurar', thrust, fileKey(thrust)],
+        ['idle', idle, 'bastardo_idle'],
+        ['attack_perfurar', thrust, 'bastard_skill_perfurar'],
       ], 'right'),
       enemy: createSprite([
         ['idle', enemyArt.idle, enemy.id],

@@ -35,7 +35,7 @@ export const ASSETS = {
     idle: Array.from({ length: 12 }, (_, i) => `${HERO}bastard_idle_${String(i + 1).padStart(2, '0')}.png`),
   },
   skills: {
-    bastard_skill_perfurar: `${SKILLS}bastard_skill_perfurar.png`,
+    bastard_skill_perfurar: makeSeq(`${SKILLS}bastardo_perfurar`),
     perfurar_escudo: `${UI}Attack_Perfurar.png`,
     perfurar_armadura: `${UI}Skill_Perfurar_Icone.png`,
   },
@@ -85,7 +85,7 @@ const sheet = (cols, rows, fps) => ({
   cleanWhiteBg: false,
 });
 
-// VFX e ataque do herói: 32 frames em grade 8x4; inimigos: 12 PNGs avulsos (idle e ataque)
+// VFX: 32 frames em grade 8x4; herói e inimigos: 12 PNGs avulsos
 const enemyIdle = () => ({
   mode: 'frames', totalFrames: 12, fps: 1, aspect: 1, crossfade: true, cleanWhiteBg: true,
 });
@@ -105,7 +105,7 @@ export const SPRITE_META = {
   icons_combat_skull: { ...strip(2), order: ['sword', 'skull'] },
   icons_descend_chevrons: { ...strip(2), order: ['gold', 'red'] },
   bastardo_idle: { mode: 'frames', totalFrames: 12, fps: 1, aspect: 1, cleanWhiteBg: true, crossfade: true },
-  bastard_skill_perfurar: fxSheet(),
+  bastard_skill_perfurar: { mode: 'frames', totalFrames: 12, fps: 14, aspect: 1, crossfade: false, cleanWhiteBg: true },
   vfx_perfurar_hit: fxSheet(),
   vfx_slime_acid: fxSheet(),
   vfx_espectro_drain: fxSheet(),
