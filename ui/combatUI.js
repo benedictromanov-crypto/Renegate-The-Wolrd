@@ -2,6 +2,7 @@
 import { ASSETS, SPRITE_META } from '../config/assetsManifest.js';
 import { HEROES } from '../data/heroes.js';
 import { SKILLS } from '../data/skills.js';
+import { ENEMIES } from '../data/enemies.js';
 import { gameState } from '../engine/gameState.js';
 import { SpriteInstance, TorchAnimator } from '../engine/spriteAnimator.js';
 import { VfxManager } from '../engine/vfxManager.js';
@@ -360,14 +361,15 @@ export const CombatUI = {
 
     // Sprites sempre do template: saves antigos guardam o caminho da folha velha
     const { idle, attack_perfurar: thrust } = HEROES[hero.id]?.sprites ?? hero.sprites;
+    const enemyArt = ENEMIES[enemy.id]?.sprites ?? enemy.sprites;
     sprites = {
       hero: createSprite([
         ['idle', idle, fileKey(idle)],
         ['attack_perfurar', thrust, fileKey(thrust)],
       ], 'right'),
       enemy: createSprite([
-        ['idle', enemy.sprites.idle, enemy.id],
-        ['attack', enemy.sprites.attack, `${enemy.id}_attack`],
+        ['idle', enemyArt.idle, enemy.id],
+        ['attack', enemyArt.attack, `${enemy.id}_attack`],
       ], 'left'),
     };
 

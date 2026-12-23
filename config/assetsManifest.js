@@ -7,6 +7,10 @@ const ENEMIES = 'assets/enemies/';
 const DEATHS = 'assets/deaths/';
 const BIOMES = 'assets/biomes/';
 
+// Sequência <basePath>_01.png ... _NN.png
+const makeFrames = (basePath, count = 12) =>
+  Array.from({ length: count }, (_, i) => `${basePath}_${String(i + 1).padStart(2, '0')}.png`);
+
 export const ASSETS = {
   ui: {
     panel_stone_grid: `${UI}Trilha_Fundo.jpg`,
@@ -44,14 +48,14 @@ export const ASSETS = {
     vfx_crimson_volley: `${VFX}burial_cocoon_crimson_thread_volley_vfx.png`,
   },
   enemies: {
-    slime: { idle: `${ENEMIES}slime_idle.png`, attack: `${SKILLS}slime_skill_corrosive_acid.png` },
-    morto_vivo: { idle: `${ENEMIES}undead_idle.png`, attack: `${SKILLS}undead_skill_blood_claw.png` },
-    espectro: { idle: `${ENEMIES}sombra_Idle.png`, attack: `${SKILLS}sombra_skill_soul_slash.png` },
-    esqueleto: { idle: `${ENEMIES}skeleton_Idle.png`, attack: `${SKILLS}skeleton_skill_shriveled_cut.png` },
-    armadura_viva: { idle: `${ENEMIES}live_armor_idle.png`, attack: `${SKILLS}live_armor_skill_bone_crusher.png` },
-    gargula_pilar: { idle: `${ENEMIES}the_living_pillar_gargoyle_idle.png`, attack: `${SKILLS}the_living_pillar_gargoyle_vault_breaker_spike_eruption.png` },
-    turiferario_ruinas: { idle: `${ENEMIES}the_ruin_censer_bearer_idle.png`, attack: `${SKILLS}the_ruin_censer_bearer_ashen_skull_flare.png` },
-    tecela_mortalha: { idle: `${ENEMIES}the_shroud_weaver_arachnid_idle.png`, attack: `${SKILLS}the_shroud_weaver_arachnid_burial_cocoon_crimson_thread_volley.png` },
+    slime: { idle: makeFrames(`${ENEMIES}slime_idle`), attack: `${SKILLS}slime_skill_corrosive_acid.png` },
+    morto_vivo: { idle: makeFrames(`${ENEMIES}morto_vivo_idle`), attack: `${SKILLS}undead_skill_blood_claw.png` },
+    espectro: { idle: makeFrames(`${ENEMIES}espectro_idle`), attack: `${SKILLS}sombra_skill_soul_slash.png` },
+    esqueleto: { idle: makeFrames(`${ENEMIES}esqueleto_idle`), attack: `${SKILLS}skeleton_skill_shriveled_cut.png` },
+    armadura_viva: { idle: makeFrames(`${ENEMIES}armadura_viva_idle`), attack: `${SKILLS}live_armor_skill_bone_crusher.png` },
+    gargula_pilar: { idle: makeFrames(`${ENEMIES}gargula_pilar_idle`), attack: `${SKILLS}the_living_pillar_gargoyle_vault_breaker_spike_eruption.png` },
+    turiferario_ruinas: { idle: makeFrames(`${ENEMIES}turiferario_ruinas_idle`), attack: `${SKILLS}the_ruin_censer_bearer_ashen_skull_flare.png` },
+    tecela_mortalha: { idle: makeFrames(`${ENEMIES}tecela_mortalha_idle`), attack: `${SKILLS}the_shroud_weaver_arachnid_burial_cocoon_crimson_thread_volley.png` },
   },
   deaths: {
     slime: `${DEATHS}slime_bastard_death.jpg`,
@@ -80,8 +84,10 @@ const sheet = (cols, rows, fps) => ({
   cleanWhiteBg: false,
 });
 
-// Sprites de personagens e VFX: 32 frames em grade 8x4
-const idleSheet = () => sheet(8, 4, 18);
+// Ataques e VFX: 32 frames em grade 8x4; idle dos inimigos: 12 PNGs avulsos
+const enemyIdle = () => ({
+  mode: 'frames', totalFrames: 12, fps: 1, aspect: 1, crossfade: true, cleanWhiteBg: true,
+});
 const fxSheet = () => sheet(8, 4, 24);
 
 // Tiras de ícones estáticos (fps 0)
@@ -99,24 +105,24 @@ export const SPRITE_META = {
   vfx_perfurar_hit: fxSheet(),
   vfx_slime_acid: fxSheet(),
   vfx_espectro_drain: fxSheet(),
-  slime: idleSheet(),
+  slime: enemyIdle(),
   slime_attack: fxSheet(),
-  morto_vivo: idleSheet(),
+  morto_vivo: enemyIdle(),
   morto_vivo_attack: fxSheet(),
-  espectro: idleSheet(),
+  espectro: enemyIdle(),
   espectro_attack: fxSheet(),
-  esqueleto: idleSheet(),
+  esqueleto: enemyIdle(),
   esqueleto_attack: fxSheet(),
-  armadura_viva: idleSheet(),
+  armadura_viva: enemyIdle(),
   armadura_viva_attack: fxSheet(),
   vfx_vault_breaker: fxSheet(),
   vfx_ashen_flare: fxSheet(),
   vfx_crimson_volley: fxSheet(),
-  gargula_pilar: idleSheet(),
+  gargula_pilar: enemyIdle(),
   gargula_pilar_attack: fxSheet(),
-  turiferario_ruinas: idleSheet(),
+  turiferario_ruinas: enemyIdle(),
   turiferario_ruinas_attack: fxSheet(),
-  tecela_mortalha: idleSheet(),
+  tecela_mortalha: enemyIdle(),
   tecela_mortalha_attack: fxSheet(),
 };
 
