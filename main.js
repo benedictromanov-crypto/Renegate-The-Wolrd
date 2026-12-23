@@ -6,6 +6,7 @@ import { gameState, createHeroInstance, recordDeath, setScreen } from './engine/
 import { TowerManager } from './engine/towerManager.js';
 import { CombatEngine } from './engine/combatEngine.js';
 import { audioManager } from './engine/audioManager.js';
+import { initStress, resetTorch, drainTorch, rewardTorchCharge, scaleTreePoints } from './engine/lightStress.js';
 import { screenManager } from './ui/screenManager.js';
 import { HeroSelectUI } from './ui/heroSelectUI.js';
 import { CodexUI } from './ui/codexUI.js';
@@ -42,6 +43,7 @@ function normalizeHero(hero) {
   hero.hp ??= stats.hp;
   hero.dmgRange ??= [...stats.dmgRange];
   hero.dmg = hero.dmgRange; // mesma referência: a bênção de marco altera os dois
+  initStress(hero);
 }
 
 function abortCombat() {
@@ -93,6 +95,7 @@ function startRun({ heroId, heroName, biomeOrderMode }) {
   applyTreeBonusesToHero(gameState.hero, getUnlockedTreeIds());
   gameState.hero.dmg = gameState.hero.dmgRange; // a árvore recria o array
   Object.assign(gameState.tower, { kills: 0, turnsTotal: 0, critsLanded: 0 });
+  resetTorch();
   TowerManager._saveRun();
   startEncounter();
 }
@@ -135,6 +138,9 @@ function onVictory() {
   tower.kills = (tower.kills ?? 0) + 1;
   const fromFloor = tower.currentFloor;
   const isFinal = Math.abs(fromFloor) >= MAX_DEPTH;
+  // bônus da árvore usa a luz em que a luta aconteceu; o dreno vem depois
+  const bossPoints = scaleTreePoints(Math.max(1, Math.floor(Math.abs(fromFloor) / 10)));
+  drainTorch();
 
   // ainda há inimigos no andar: sem cura e sem transição
   if (!sandbox && TowerManager.hasMoreEnemiesInFloor()) {
@@ -148,8 +154,9 @@ function onVictory() {
     return;
   }
   if (!sandbox && gameState.combat?.enemy?.isMilestone) {
-    awardTreePoints({ bossPoints: Math.max(1, Math.floor(Math.abs(fromFloor) / 10)) });
+    awardTreePoints({ bossPoints });
   }
+  if (!sandbox) rewardTorchCharge(fromFloor);
 
   let healed = 0;
   let blessing = false;
@@ -215,7 +222,7 @@ function onHeroDeath(payload) {
     recordDeath(data);
     isNewCodex = registerDeathCodex(data);
     clearCurrentRun();
-    awardTreePoints({ depthPoints: Math.max(1, Math.floor(Math.abs(floor) / 3)) });
+    awardTreePoints({ depthPoints: scaleTreePoints(Math.max(1, Math.floor(Math.abs(floor) / 3))) });
   }
   later(() => {
     audioManager.play('deathBell');
@@ -235,6 +242,7 @@ function enterSandbox(floor) {
     normalizeHero(gameState.hero);
     gameState.biomeOrder = buildBiomeOrder();
     gameState.tower = { currentFloor: -1, kills: 0, turnsTotal: 0, critsLanded: 0 };
+    resetTorch();
   }
   gameState.tower.currentFloor = -floor;
 }

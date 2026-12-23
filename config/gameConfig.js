@@ -44,12 +44,15 @@ export const GAME_CONFIG = {
     cycleStep: 0.25, // HP/dano extra por ciclo acima do 1º
   },
 
-  // Ganchos da v2, desligados na v1
+  // Ganchos da v2
   features: {
     enableDeathsDoor: false,
-    enableStress: false,
-    enableLightMechanics: false,
+    enableStress: true,
+    enableLightMechanics: true,
   },
+
+  torch: { startLight: 100, drainPerEnemy: 7, maxCharges: 3, restoreAmount: 35 },
+  stress: { max: 100, critHeal: 12, virtueChance: 0.25 },
 
   imageFixes: {
     autoCleanWhiteBg: true,
