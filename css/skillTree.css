@@ -1,0 +1,254 @@
+/* Árvore de habilidades */
+
+#screen-skilltree {
+  --st-bg: #050404;
+  --st-bone: #d8cdb4;
+  --st-gold: #c9a44c;
+  --st-defense: #3b82f6;
+  --st-agility: #22c55e;
+  --st-attack: #ef4444;
+  --st-roots: #170822;
+  --st-roots-glow: #a855f7;
+
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--st-bg);
+  color: var(--st-bone);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+
+#screen-skilltree[hidden],
+#screen-skilltree [hidden] { display: none; }
+
+/* cores por zona (nós, conexões, legenda e tooltip) */
+#screen-skilltree [data-zone="core"] { --zone: #f4e3c1; --zone-fill: #3a1410; }
+#screen-skilltree [data-zone="defense"] { --zone: var(--st-defense); --zone-fill: #0b1a35; }
+#screen-skilltree [data-zone="agility"] { --zone: var(--st-agility); --zone-fill: #08240f; }
+#screen-skilltree [data-zone="attack"] { --zone: var(--st-attack); --zone-fill: #2e0a0a; }
+#screen-skilltree [data-zone="roots"] { --zone: var(--st-roots-glow); --zone-fill: var(--st-roots); }
+
+/* ---------- Header ---------- */
+
+.st-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding:
+    max(8px, env(safe-area-inset-top))
+    max(12px, env(safe-area-inset-right))
+    8px
+    max(12px, env(safe-area-inset-left));
+  border-bottom: 1px solid #2a201c;
+}
+
+.st-title { font-size: clamp(1rem, 4vw, 1.5rem); color: var(--st-gold); letter-spacing: 0.08em; }
+
+.st-actions,
+.st-points,
+.st-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+.st-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid #5a4630;
+  border-radius: 4px;
+  background: #15100e;
+  color: var(--st-bone);
+  font: inherit;
+  cursor: pointer;
+}
+
+.st-btn:hover:not(:disabled),
+.st-btn:focus-visible { border-color: var(--st-gold); }
+.st-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.st-point {
+  padding: 4px 10px;
+  border: 1px solid #5a4630;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.st-point strong { margin-left: 6px; color: var(--st-gold); }
+.st-point--boss { border-color: var(--st-roots-glow); }
+.st-point--boss strong { color: var(--st-roots-glow); }
+
+.st-legend { justify-content: center; padding: 6px 12px; font-size: 0.8rem; }
+.st-legend__item { display: flex; align-items: center; gap: 6px; }
+
+.st-legend__item::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--zone);
+  border-radius: 50%;
+  background: var(--zone-fill);
+  box-shadow: 0 0 6px var(--zone);
+}
+
+/* ---------- Viewport com pan/zoom ---------- */
+
+.st-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+
+.st-viewport.is-dragging { cursor: grabbing; }
+
+/* mundo quadrado: o JS controla o transform */
+.st-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1600px;
+  height: 1600px;
+  transform-origin: 0 0;
+  transition: transform 0.22s ease-out;
+  will-change: transform;
+}
+
+.st-viewport.is-dragging .st-world { transition: none; }
+
+.st-bg,
+.st-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.st-bg { object-fit: cover; opacity: 0.85; }
+.st-links { overflow: visible; }
+
+/* ---------- Conexões ---------- */
+/* O SVG precisa definir <filter id="st-glow" filterUnits="userSpaceOnUse"> com <feGaussianBlur> + <feMerge> */
+
+.st-link {
+  fill: none;
+  stroke: var(--zone);
+  stroke-linecap: round;
+}
+
+.st-link.is-locked { stroke: #4a423e; stroke-width: 2; opacity: 0.4; }
+
+.st-link.is-available {
+  stroke-width: 3;
+  stroke-dasharray: 8 8;
+  opacity: 0.8;
+  animation: st-dash 1s linear infinite;
+}
+
+.st-link.is-unlocked {
+  stroke-width: 5;
+  filter: url(#st-glow);
+  animation: st-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes st-dash { to { stroke-dashoffset: -16; } }
+
+@keyframes st-pulse {
+  0%, 100% { opacity: 0.75; stroke-width: 4; }
+  50% { opacity: 1; stroke-width: 6; }
+}
+
+/* ---------- Nós ---------- */
+
+.st-node {
+  --size: 24px;
+  position: absolute;
+  width: var(--size);
+  height: var(--size);
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--zone);
+  border-radius: 50%;
+  background: var(--zone-fill);
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.st-node[data-tier="2"] { --size: 28px; }
+.st-node[data-tier="3"] { --size: 33px; }
+.st-node[data-tier="4"] { --size: 39px; border-width: 3px; }
+.st-node[data-tier="5"] { --size: 46px; border-width: 4px; }
+.st-node[data-zone="core"] { --size: 60px; border-width: 4px; }
+
+.st-node.is-locked { opacity: 0.45; filter: grayscale(0.6); }
+.st-node.is-available { box-shadow: 0 0 10px var(--zone); }
+
+.st-node.is-unlocked {
+  background: radial-gradient(circle, #fff 0%, var(--zone) 45%, var(--zone-fill) 100%);
+  box-shadow: 0 0 12px var(--zone), 0 0 26px var(--zone);
+}
+
+.st-node:hover,
+.st-node:focus-visible,
+.st-node.is-selected { transform: translate(-50%, -50%) scale(1.25); opacity: 1; filter: none; }
+.st-node.is-selected { outline: 2px solid var(--st-gold); outline-offset: 3px; }
+
+/* ---------- Tooltip lateral ---------- */
+
+.st-tooltip {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: min(280px, calc(100% - 24px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--zone, #5a4630);
+  border-radius: 6px;
+  background: rgba(12, 9, 8, 0.95);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.8), 0 0 8px var(--zone, transparent);
+  cursor: default;
+}
+
+.st-tooltip__name { margin-bottom: 2px; color: var(--zone); font-size: 1.1rem; }
+.st-tooltip__meta { margin-bottom: 8px; color: #9e917d; font-size: 0.8rem; }
+.st-tooltip__stats { margin-bottom: 10px; list-style: none; }
+.st-tooltip .is-buff { color: #4ade80; }
+.st-tooltip .is-debuff { color: #f87171; }
+.st-tooltip .st-btn { width: 100%; }
+
+/* ---------- Controles de zoom ---------- */
+
+.st-controls {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.st-controls .st-btn { width: 44px; height: 44px; padding: 0; font-size: 1.3rem; }
+
+/* telas estreitas: card vira gaveta inferior */
+@media (max-width: 600px) {
+  .st-tooltip {
+    top: auto;
+    right: 8px;
+    bottom: 8px;
+    left: 64px;
+    width: auto;
+    max-height: 45%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-link, .st-world, .st-node { animation: none !important; transition: none !important; }
+}
