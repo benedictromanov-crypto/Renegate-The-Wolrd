@@ -29,7 +29,7 @@ export const TowerManager = {
   startNewRun(heroId, heroName, biomeOrderMode) {
     clearCurrentRun();
     gameState.biomeOrder = buildBiomeOrder(biomeOrderMode);
-    gameState.tower = { currentFloor: -1, deepestFloor: -1 };
+    gameState.tower = { currentFloor: -1, deepestFloor: -1, waveIndex: 1, waveTotal: 1 };
     gameState.hero = createHeroInstance(heroId, heroName);
     gameState.lastDeath = null;
     saveProgress({ lastDeath: null });
@@ -48,13 +48,13 @@ export const TowerManager = {
     return true;
   },
 
-  getEnemyPoolForFloor(floor) {
+  getEnemyPoolForFloor(floor, { elitesOnMilestone = true } = {}) {
     const abs = Math.abs(floor);
     // Trava rígida: -1 a -9 só exclusivos das Ruínas; do -10 em diante, nunca eles
     const isRuins = abs <= RUINS_LAST_FLOOR;
     const allowed = ALL_ENEMIES.filter((e) => Boolean(e.exclusiveBiomes?.includes(RUINS_ID)) === isRuins);
     let pool = allowed.filter((e) => fitsFloor(e, abs));
-    if (abs % 10 === 0) {
+    if (elitesOnMilestone && abs % 10 === 0) {
       const elites = pool.filter((e) => ELITES.includes(e.id));
       if (elites.length) pool = elites;
     }
@@ -66,18 +66,23 @@ export const TowerManager = {
     return weightedPick(pool, weights);
   },
 
-  createEnemyInstance(template, floor) {
+  createEnemyInstance(template, floor, { boss } = {}) {
     const abs = Math.abs(floor);
-    const scale = GAME_CONFIG.scale ?? GAME_CONFIG.tower?.scale ?? template.scale;
-    const hpMult = 1 + abs * scale.hpPerFloor;
-    const dmgMult = 1 + abs * scale.dmgPerFloor;
+    const d = GAME_CONFIG.difficulty;
     const isThrone = abs === FINAL_FLOOR;
-    const isMilestone = abs % 10 === 0 && abs > 0;
-    const bossMult = isThrone ? 1.45 : isMilestone ? 1.2 : 1;
+    const isMilestone = boss ?? (abs > 0 && abs % 10 === 0);
+    const cycle = gameState.tower?.loopCycle ?? 1;
+    const cycleMult = cycle > 1 ? 1 + (cycle - 1) * d.cycleStep : 1;
+    const late = (start, slope) => Math.max(0, abs - start) * slope;
+    const bonus = !isMilestone ? { hp: 0, dmg: 0, prot: 0, crit: 0 }
+      : isThrone ? { hp: 0.8, dmg: 0.35, prot: 15, crit: 12 }
+      : { hp: 0.45, dmg: 0.2, prot: 8, crit: 8 };
+    const hpMult = (1 + abs * d.hpPerFloor + late(d.hpLateStart, d.hpLateSlope)) * cycleMult * (1 + bonus.hp);
+    const dmgMult = (1 + abs * d.dmgPerFloor + late(d.dmgLateStart, d.dmgLateSlope)) * cycleMult * (1 + bonus.dmg);
     const scaleDmg = (v) => Math.max(1, Math.round(v * dmgMult));
 
     const enemy = structuredClone(template);
-    enemy.maxHp = Math.round((template.maxHp ?? template.hp) * hpMult * bossMult);
+    enemy.maxHp = Math.round((template.maxHp ?? template.hp) * hpMult);
     enemy.hp = enemy.maxHp;
 
     for (const key of ['dmg', 'damage', 'dmgRange']) {
@@ -89,9 +94,14 @@ export const TowerManager = {
       }
     }
 
-    const combat = GAME_CONFIG.combat ?? {};
-    if (enemy.dodge != null) enemy.dodge = Math.min(enemy.dodge, combat.dodgeCap ?? GAME_CONFIG.dodgeCap ?? Infinity);
-    if (enemy.prot != null) enemy.prot = Math.min(enemy.prot, combat.protCap ?? GAME_CONFIG.protCap ?? Infinity);
+    const grow = (key, every, extra = 0, cap = Infinity) => {
+      enemy[key] = Math.min(cap, (template[key] ?? 0) + Math.floor(abs / every) + extra);
+    };
+    grow('prot', d.protEveryFloors, bonus.prot, d.protCap);
+    grow('dodge', d.dodgeEveryFloors, 0, d.dodgeCap);
+    grow('acc', d.accEveryFloors);
+    grow('crit', d.critEveryFloors, bonus.crit, d.critCap);
+    grow('spd', d.spdEveryFloors);
 
     enemy.floor = -abs;
     enemy.isMilestone = isMilestone;
@@ -99,22 +109,65 @@ export const TowerManager = {
     return enemy;
   },
 
+  // Fila de ids do andar; em marcos o Guardião é o último
+  _buildWaveQueue(floor) {
+    const abs = Math.abs(floor);
+    const rules = GAME_CONFIG.wavesByFloor;
+    const [min, max] = (rules.find((r) => abs <= r.upTo) ?? rules[rules.length - 1]).range;
+    const total = min + Math.floor(Math.random() * (max - min + 1));
+    return Array.from({ length: total }, (_, i) => {
+      const isBossSlot = abs % 10 === 0 && i === total - 1;
+      return this.getEnemyPoolForFloor(floor, { elitesOnMilestone: isBossSlot }).id;
+    });
+  },
+
+  _currentWaveEnemy() {
+    const { currentFloor, waveQueue, waveIndex, waveTotal } = gameState.tower;
+    const id = waveQueue[waveIndex - 1];
+    const template = ALL_ENEMIES.find((e) => e.id === id);
+    const boss = Math.abs(currentFloor) % 10 === 0 && waveIndex === waveTotal;
+    return this.createEnemyInstance(template, currentFloor, { boss });
+  },
+
   prepareCurrentFloor() {
-    const floor = gameState.tower.currentFloor;
+    const tower = gameState.tower;
+    const floor = tower.currentFloor;
     const biomeInfo = getBiomeInfoForFloor(floor, gameState.biomeOrder);
-    const enemy = this.createEnemyInstance(this.getEnemyPoolForFloor(floor), floor);
+    // run retomada no mesmo andar mantém a fila e a onda
+    if (tower.waveFloor !== floor || !tower.waveQueue?.length) {
+      tower.waveQueue = this._buildWaveQueue(floor);
+      tower.waveFloor = floor;
+      tower.waveIndex = 1;
+    }
+    tower.waveTotal = tower.waveQueue.length;
+    const enemy = this._currentWaveEnemy();
     // andares são negativos: o mais fundo é o menor valor
-    gameState.tower.deepestFloor = Math.min(gameState.tower.deepestFloor ?? floor, floor);
+    tower.deepestFloor = Math.min(tower.deepestFloor ?? floor, floor);
     const best = Math.abs(loadSave()?.deepestFloor ?? 0);
     if (Math.abs(floor) > best) saveProgress({ deepestFloor: floor });
     this._saveRun();
     return { floor, biomeInfo, enemy };
   },
 
+  hasMoreEnemiesInFloor() {
+    const { waveIndex = 1, waveTotal = 1 } = gameState.tower;
+    return waveIndex < waveTotal;
+  },
+
+  // Mesmo andar, sem cura
+  nextEnemyInFloor() {
+    if (!this.hasMoreEnemiesInFloor()) return null;
+    gameState.tower.waveIndex += 1;
+    this._saveRun();
+    return this._currentWaveEnemy();
+  },
+
   recoverAfterVictory() {
     const hero = gameState.hero;
     const before = hero.hp;
-    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * GAME_CONFIG.combat.postCombatHealPct));
+    // treeExtras vem em pontos percentuais
+    const pct = GAME_CONFIG.combat.postCombatHealPct + (hero.treeExtras?.healPctBonus ?? 0) / 100;
+    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * pct));
     this._saveRun();
     return hero.hp - before;
   },
@@ -123,14 +176,14 @@ export const TowerManager = {
     const abs = Math.abs(gameState.tower.currentFloor);
     if (abs % 10 !== 0 || abs >= FINAL_FLOOR) return false;
     const hero = gameState.hero;
-    hero.maxHp += 6;
-    // +6 do bônus e mais 35% do novo máximo
-    hero.hp = Math.min(hero.maxHp, hero.hp + 6 + Math.round(hero.maxHp * 0.35));
-    if (typeof hero.base === 'number') hero.base += 1;
-    else if (hero.base?.dmg != null) hero.base.dmg += 1;
+    const { milestoneHpBonus: hpUp, milestoneDmgBonus: dmgUp, milestoneHealPct } = GAME_CONFIG.progression;
+    hero.maxHp += hpUp;
+    hero.hp = Math.min(hero.maxHp, hero.hp + hpUp + Math.round(hero.maxHp * milestoneHealPct));
+    if (typeof hero.base === 'number') hero.base += dmgUp;
+    else if (hero.base?.dmg != null) hero.base.dmg += dmgUp;
     const range = hero.dmgRange ?? hero.base?.dmgRange;
-    if (Array.isArray(range)) range.forEach((v, i) => { range[i] = v + 1; });
-    else if (range) Object.keys(range).forEach((k) => { range[k] += 1; });
+    if (Array.isArray(range)) range.forEach((v, i) => { range[i] = v + dmgUp; });
+    else if (range) Object.keys(range).forEach((k) => { range[k] += dmgUp; });
     this._saveRun();
     return true;
   },
@@ -140,7 +193,10 @@ export const TowerManager = {
       clearCurrentRun();
       return 'victory';
     }
-    gameState.tower.currentFloor -= 1;
+    Object.assign(gameState.tower, {
+      currentFloor: gameState.tower.currentFloor - 1,
+      waveFloor: null, waveQueue: null, waveIndex: 1, waveTotal: 1,
+    });
     this._saveRun();
     return 'next';
   },

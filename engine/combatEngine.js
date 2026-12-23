@@ -211,7 +211,8 @@ export class CombatEngine {
       const mult = (1 + (skill.dmgMod || 0)) * (1 - effectiveProt / 100);
       const critChance = clamp(0, 95, stat(attacker, 'crit') + (skill.critBonus || 0));
       result.crit = Math.random() * 100 < critChance;
-      const raw = result.crit ? max * mult * cfg('critMultiplier', 1.5) : randInt(min, max) * mult;
+      const critMult = attackerRole === 'enemy' ? cfg('enemyCritMultiplier', 1.75) : cfg('critMultiplier', 1.5);
+      const raw = result.crit ? max * mult * critMult : randInt(min, max) * mult;
       result.damage = Math.max(1, Math.round(raw));
 
       const hp = Math.max(0, stat(target, 'hp') - result.damage);
@@ -228,7 +229,9 @@ export class CombatEngine {
     const skillName = skill.name ?? skill.id;
     const msg = !result.hit
       ? `${actorName} usa ${skillName}, mas erra.`
-      : `${actorName} usa ${skillName}: ${result.damage} de dano${result.crit ? ' (CRÍTICO!)' : ''}.`;
+      : result.crit && attackerRole === 'enemy'
+        ? `GOLPE DEVASTADOR! ${actorName} usa ${skillName}: ${result.damage} de dano!`
+        : `${actorName} usa ${skillName}: ${result.damage} de dano${result.crit ? ' (CRÍTICO!)' : ''}.`;
     const type = !result.hit ? 'miss' : result.crit ? 'crit' : 'hit';
 
     this._hook('playHitEffects', targetRole, result, skill);

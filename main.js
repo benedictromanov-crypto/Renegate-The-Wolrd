@@ -19,6 +19,7 @@ import { getBiomeInfoForFloor, buildBiomeOrder } from './data/biomes.js';
 import { DEATH_QUOTES, pickRandomQuote } from './data/quotes.js';
 
 const END_DELAY_MS = 800;
+const WAVE_DELAY_MS = 750;
 const MAX_DEPTH = Math.abs(GAME_CONFIG.floorFinal);
 
 const $ = (id) => document.getElementById(id);
@@ -55,11 +56,14 @@ function biomeInfoFor(floor) {
   return getBiomeInfoForFloor(floor, gameState.biomeOrder);
 }
 
-async function startEncounter(forcedEnemyId) {
+async function startEncounter(forcedEnemyId, prepared) {
   abortCombat();
   const current = flow;
   let data;
-  if (sandbox) {
+  if (prepared) {
+    data = prepared;
+  } else if (sandbox) {
+    Object.assign(gameState.tower, { waveFloor: null, waveQueue: null, waveIndex: 1, waveTotal: 1 });
     const floor = gameState.tower.currentFloor;
     const template = ENEMIES[forcedEnemyId] ?? TowerManager.getEnemyPoolForFloor(floor);
     data = { floor, biomeInfo: biomeInfoFor(floor), enemy: TowerManager.createEnemyInstance(template, floor) };
@@ -131,6 +135,18 @@ function onVictory() {
   tower.kills = (tower.kills ?? 0) + 1;
   const fromFloor = tower.currentFloor;
   const isFinal = Math.abs(fromFloor) >= MAX_DEPTH;
+
+  // ainda há inimigos no andar: sem cura e sem transição
+  if (!sandbox && TowerManager.hasMoreEnemiesInFloor()) {
+    CombatUI.showWaveBanner(`ONDA ${tower.waveIndex + 1}/${tower.waveTotal}!`);
+    const current = flow;
+    setTimeout(() => {
+      if (current !== flow) return;
+      const enemy = TowerManager.nextEnemyInFloor();
+      startEncounter(null, { floor: fromFloor, biomeInfo: biomeInfoFor(fromFloor), enemy });
+    }, WAVE_DELAY_MS);
+    return;
+  }
   if (!sandbox && gameState.combat?.enemy?.isMilestone) {
     awardTreePoints({ bossPoints: Math.max(1, Math.floor(Math.abs(fromFloor) / 10)) });
   }

@@ -364,6 +364,14 @@ export const CombatUI = {
 
     const { biome, variant, isFinalThrone } = biomeInfo;
     refs.floor.textContent = `ANDAR -${Math.abs(floor)}`;
+    const { waveIndex = 1, waveTotal = 1 } = gameState.tower;
+    if (waveTotal > 1) {
+      const badge = document.createElement('span');
+      badge.textContent = `INIMIGO ${waveIndex}/${waveTotal}`;
+      badge.style.cssText = 'margin-left:8px;padding:1px 6px;border:1px solid #a3342c;border-radius:3px;'
+        + 'background:#5a1612;color:#f0d9d0;font-size:0.7em;vertical-align:middle';
+      refs.floor.append(badge);
+    }
     refs.biome.textContent = (isFinalThrone && biome.throneName) || biome.name;
     refs.chevrons.classList.toggle('is-milestone', Boolean(enemy.isMilestone));
     refs.heroName.textContent = hero.name;
@@ -421,6 +429,11 @@ export const CombatUI = {
     stopLoop();
     torch?.stop();
     if (refs.stage) refs.stage.style.transform = '';
+  },
+
+  showWaveBanner(text) {
+    vfx.spawnFloatingText(STAGE_W / 2, STAGE_H * 0.35, text, 'crit');
+    onLog(text, 'crit');
   },
 
   getCombatHooks() {
