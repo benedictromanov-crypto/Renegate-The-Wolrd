@@ -40,6 +40,50 @@
   min-width: 0;
 }
 
+/* ---------- Barra de exibição ---------- */
+
+#screen-select .display-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  width: min(560px, 100%);
+}
+
+#screen-select .btn-display {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--gold-dim);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: var(--bone);
+  font: inherit;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+}
+
+#screen-select .btn-display:hover { border-color: var(--gold); color: var(--gold); }
+#screen-select .btn-display:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+#screen-select .display-toast {
+  position: fixed;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 10;
+  width: max-content;
+  max-width: 90vw;
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--gold);
+  border-radius: 4px;
+  background: #0b0908f2;
+  text-align: center;
+  transform: translateX(-50%);
+}
+
+#screen-select .display-toast[hidden] { display: none; }
+
 /* ---------- Título ---------- */
 
 #screen-select .game-title,

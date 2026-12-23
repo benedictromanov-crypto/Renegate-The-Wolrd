@@ -5,6 +5,9 @@ import { SKILLS } from '../data/skills.js';
 import { ENEMIES } from '../data/enemies.js';
 import { SpriteInstance } from '../engine/spriteAnimator.js';
 import { loadSave, updatePrefs } from '../engine/storage.js';
+import {
+  isFullscreen, toggleFullscreen, isLandscapeLocked, toggleLandscape,
+} from '../engine/displayControls.js';
 
 const HERO = HEROES.guerreiro_bastardo;
 const CODEX_TOTAL = Object.keys(ENEMIES).length;
@@ -44,6 +47,7 @@ let spriteReady = null;
 let rafId = null;
 let lastTime = 0;
 let active = false;
+let toastTimer = null;
 
 function injectStyles() {
   if (document.getElementById('hero-select-styles')) return;
@@ -80,6 +84,11 @@ function template() {
     .join('');
 
   return `
+    <div class="display-bar">
+      <button type="button" class="btn-display" data-ref="fullscreen"></button>
+      <button type="button" class="btn-display" data-ref="landscape"></button>
+    </div>
+    <p class="display-toast" data-ref="toast" role="status" hidden></p>
     <h1 class="game-title" role="button" tabindex="0">ABYSSAL TOWER</h1>
     <p class="hero-subtitle">ESCOLHA SEU HERÓI</p>
     <div class="divider" aria-hidden="true"></div>
@@ -107,6 +116,25 @@ function template() {
     <button type="button" class="btn-start" data-ref="tree">ÁRVORE</button>
     <p class="record" data-ref="record"></p>
   `;
+}
+
+function refreshDisplayButtons() {
+  if (!refs.fullscreen) return;
+  refs.fullscreen.textContent = isFullscreen() ? 'Sair Tela Cheia' : 'Tela Cheia';
+  refs.landscape.textContent = isLandscapeLocked() ? 'Rotação Livre' : 'Horizontal';
+}
+
+function showToast(message) {
+  clearTimeout(toastTimer);
+  refs.toast.textContent = message;
+  refs.toast.hidden = false;
+  toastTimer = setTimeout(() => { refs.toast.hidden = true; }, 2500);
+}
+
+async function runDisplayToggle(toggle) {
+  const result = await toggle();
+  if (!result.ok) showToast(result.message);
+  refreshDisplayButtons();
 }
 
 // Atualiza o que depende do save
@@ -203,6 +231,9 @@ export const HeroSelectUI = {
       codex: pick('[data-ref="codex"]'),
       tree: pick('[data-ref="tree"]'),
       record: pick('[data-ref="record"]'),
+      fullscreen: pick('[data-ref="fullscreen"]'),
+      landscape: pick('[data-ref="landscape"]'),
+      toast: pick('[data-ref="toast"]'),
     };
 
     refs.title.addEventListener('click', () => callbacks.onTitleClick?.());
@@ -220,6 +251,10 @@ export const HeroSelectUI = {
     refs.codex.addEventListener('click', () => callbacks.onCodex?.());
     refs.tree.addEventListener('click', () => callbacks.onOpenSkillTree?.());
 
+    refs.fullscreen.addEventListener('click', () => runDisplayToggle(toggleFullscreen));
+    refs.landscape.addEventListener('click', () => runDisplayToggle(toggleLandscape));
+    refreshDisplayButtons();
+
     sprite = createSprite();
     spriteReady = null;
     refresh();
@@ -229,11 +264,16 @@ export const HeroSelectUI = {
     if (!root) return;
     active = true;
     refresh();
+    refreshDisplayButtons();
+    document.addEventListener('fullscreenchange', refreshDisplayButtons);
+    document.addEventListener('webkitfullscreenchange', refreshDisplayButtons);
     startLoop();
   },
 
   onLeave() {
     active = false;
     stopLoop();
+    document.removeEventListener('fullscreenchange', refreshDisplayButtons);
+    document.removeEventListener('webkitfullscreenchange', refreshDisplayButtons);
   },
 };

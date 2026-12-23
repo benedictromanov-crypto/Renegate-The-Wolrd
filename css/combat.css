@@ -342,3 +342,48 @@
 @media (max-width: 899px) and (orientation: landscape) {
   #combat-stage { width: min(100%, calc(70vh * 4 / 3)); }
 }
+
+/* Celular deitado: palco à esquerda, dock à direita (deve ficar no fim do arquivo) */
+@media (orientation: landscape) and (max-height: 540px) {
+  #screen-combat {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 34vw, 320px);
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: hidden;
+  }
+
+  .combat-top { grid-column: 1 / -1; padding: 2px 8px; }
+  .combat-torch { width: 24px; height: 30px; }
+  .combat-btn { min-height: 36px; }
+
+  /* o palco 4:3 usa o menor entre largura e altura livres */
+  .combat-arena { min-height: 0; container-type: size; }
+  #combat-stage { width: min(100cqw, calc(100cqh * 4 / 3)); max-height: 100cqh; }
+
+  .combat-dock {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 8px;
+    border-top: 0;
+    border-left: 2px solid var(--bronze);
+  }
+
+  .dock-skills { order: -1; flex: none; gap: 4px; }
+  .skill-slot { width: 40px; height: 40px; }
+  .skill-slot--main { width: 64px; height: 64px; }
+  /* fora da área rolável para o balão não ser cortado */
+  .skill-tip { position: fixed; top: auto; right: 8px; bottom: 8px; left: auto; transform: none; }
+
+  .dock-hero { flex: none; justify-content: center; gap: 8px; }
+  .dock-portrait { width: 52px; height: 52px; }
+  .dock-stats { grid-template-columns: repeat(2, auto); gap: 0 8px; font-size: 0.72rem; }
+
+  .dock-side { flex: none; flex-direction: column; align-items: stretch; gap: 6px; }
+  .combat-log { flex: none; font-size: 0.72rem; }
+  .dock-equips { justify-content: center; }
+  .equip-slot { width: 30px; height: 30px; }
+}

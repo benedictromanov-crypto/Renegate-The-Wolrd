@@ -219,6 +219,23 @@ function tick(now) {
   rafId = requestAnimationFrame(tick);
 }
 
+// Redimensiona os canvas após girar o aparelho ou alternar tela cheia
+function onDisplayChange() {
+  bgDirty = true;
+  requestAnimationFrame(() => {
+    if (!active) return;
+    drawBackground();
+    prepare(refs.fx);
+  });
+}
+
+const DISPLAY_EVENTS = [
+  [window, 'orientationchange'],
+  [window, 'resize'],
+  [document, 'fullscreenchange'],
+  [document, 'webkitfullscreenchange'],
+];
+
 function stopLoop() {
   if (rafId !== null) cancelAnimationFrame(rafId);
   rafId = null;
@@ -392,6 +409,7 @@ export const CombatUI = {
     bgDirty = true;
     refreshSound();
     window.addEventListener('keydown', onKey);
+    for (const [target, type] of DISPLAY_EVENTS) target.addEventListener(type, onDisplayChange);
     torch.start();
     startLoop();
   },
@@ -399,6 +417,7 @@ export const CombatUI = {
   onLeave() {
     active = false;
     window.removeEventListener('keydown', onKey);
+    for (const [target, type] of DISPLAY_EVENTS) target.removeEventListener(type, onDisplayChange);
     stopLoop();
     torch?.stop();
     if (refs.stage) refs.stage.style.transform = '';
