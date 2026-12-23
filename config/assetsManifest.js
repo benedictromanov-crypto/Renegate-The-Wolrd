@@ -7,9 +7,9 @@ const ENEMIES = 'assets/enemies/';
 const DEATHS = 'assets/deaths/';
 const BIOMES = 'assets/biomes/';
 
-// Sequência <basePath>_01.png ... _NN.png
-const makeFrames = (basePath, count = 12) =>
-  Array.from({ length: count }, (_, i) => `${basePath}_${String(i + 1).padStart(2, '0')}.png`);
+// Sequência <dir>/01.png ... NN.png
+const makeSeq = (dir, count = 12) =>
+  Array.from({ length: count }, (_, i) => `${dir}/${String(i + 1).padStart(2, '0')}.png`);
 
 export const ASSETS = {
   ui: {
@@ -47,15 +47,16 @@ export const ASSETS = {
     vfx_ashen_flare: `${VFX}ashen_skull_flare_vfx.png`,
     vfx_crimson_volley: `${VFX}burial_cocoon_crimson_thread_volley_vfx.png`,
   },
+  // Idle em assets/enemies/<id>/ e ataque em assets/skills/<id>/ (sem fallback)
   enemies: {
-    slime: { idle: makeFrames(`${ENEMIES}slime_idle`), attack: `${SKILLS}slime_skill_corrosive_acid.png` },
-    morto_vivo: { idle: makeFrames(`${ENEMIES}morto_vivo_idle`), attack: `${SKILLS}undead_skill_blood_claw.png` },
-    espectro: { idle: makeFrames(`${ENEMIES}espectro_idle`), attack: `${SKILLS}sombra_skill_soul_slash.png` },
-    esqueleto: { idle: makeFrames(`${ENEMIES}esqueleto_idle`), attack: `${SKILLS}skeleton_skill_shriveled_cut.png` },
-    armadura_viva: { idle: makeFrames(`${ENEMIES}armadura_viva_idle`), attack: `${SKILLS}live_armor_skill_bone_crusher.png` },
-    gargula_pilar: { idle: makeFrames(`${ENEMIES}gargula_pilar_idle`), attack: `${SKILLS}the_living_pillar_gargoyle_vault_breaker_spike_eruption.png` },
-    turiferario_ruinas: { idle: makeFrames(`${ENEMIES}turiferario_ruinas_idle`), attack: `${SKILLS}the_ruin_censer_bearer_ashen_skull_flare.png` },
-    tecela_mortalha: { idle: makeFrames(`${ENEMIES}tecela_mortalha_idle`), attack: `${SKILLS}the_shroud_weaver_arachnid_burial_cocoon_crimson_thread_volley.png` },
+    slime: { idle: makeSeq(`${ENEMIES}slime`), attack: makeSeq(`${SKILLS}slime`) },
+    morto_vivo: { idle: makeSeq(`${ENEMIES}morto_vivo`), attack: makeSeq(`${SKILLS}morto_vivo`) },
+    espectro: { idle: makeSeq(`${ENEMIES}espectro`), attack: makeSeq(`${SKILLS}espectro`) },
+    esqueleto: { idle: makeSeq(`${ENEMIES}esqueleto`), attack: makeSeq(`${SKILLS}esqueleto`) },
+    armadura_viva: { idle: makeSeq(`${ENEMIES}armadura_viva`), attack: makeSeq(`${SKILLS}armadura_viva`) },
+    gargula_pilar: { idle: makeSeq(`${ENEMIES}gargula_pilar`), attack: makeSeq(`${SKILLS}gargula_pilar`) },
+    turiferario_ruinas: { idle: makeSeq(`${ENEMIES}turiferario_ruinas`), attack: makeSeq(`${SKILLS}turiferario_ruinas`) },
+    tecela_mortalha: { idle: makeSeq(`${ENEMIES}tecela_mortalha`), attack: makeSeq(`${SKILLS}tecela_mortalha`) },
   },
   deaths: {
     slime: `${DEATHS}slime_bastard_death.jpg`,
@@ -84,9 +85,12 @@ const sheet = (cols, rows, fps) => ({
   cleanWhiteBg: false,
 });
 
-// Ataques e VFX: 32 frames em grade 8x4; idle dos inimigos: 12 PNGs avulsos
+// VFX e ataque do herói: 32 frames em grade 8x4; inimigos: 12 PNGs avulsos (idle e ataque)
 const enemyIdle = () => ({
   mode: 'frames', totalFrames: 12, fps: 1, aspect: 1, crossfade: true, cleanWhiteBg: true,
+});
+const enemyAttack = () => ({
+  mode: 'frames', totalFrames: 12, fps: 14, aspect: 1, crossfade: false, cleanWhiteBg: true,
 });
 const fxSheet = () => sheet(8, 4, 24);
 
@@ -106,24 +110,24 @@ export const SPRITE_META = {
   vfx_slime_acid: fxSheet(),
   vfx_espectro_drain: fxSheet(),
   slime: enemyIdle(),
-  slime_attack: fxSheet(),
+  slime_attack: enemyAttack(),
   morto_vivo: enemyIdle(),
-  morto_vivo_attack: fxSheet(),
+  morto_vivo_attack: enemyAttack(),
   espectro: enemyIdle(),
-  espectro_attack: fxSheet(),
+  espectro_attack: enemyAttack(),
   esqueleto: enemyIdle(),
-  esqueleto_attack: fxSheet(),
+  esqueleto_attack: enemyAttack(),
   armadura_viva: enemyIdle(),
-  armadura_viva_attack: fxSheet(),
+  armadura_viva_attack: enemyAttack(),
   vfx_vault_breaker: fxSheet(),
   vfx_ashen_flare: fxSheet(),
   vfx_crimson_volley: fxSheet(),
   gargula_pilar: enemyIdle(),
-  gargula_pilar_attack: fxSheet(),
+  gargula_pilar_attack: enemyAttack(),
   turiferario_ruinas: enemyIdle(),
-  turiferario_ruinas_attack: fxSheet(),
+  turiferario_ruinas_attack: enemyAttack(),
   tecela_mortalha: enemyIdle(),
-  tecela_mortalha_attack: fxSheet(),
+  tecela_mortalha_attack: enemyAttack(),
 };
 
 export function getBiomeTriptychPath(biomeId) {
