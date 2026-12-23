@@ -104,6 +104,7 @@ function template() {
     <button type="button" class="btn-start" data-ref="start">INICIAR</button>
     <button type="button" class="btn-start" data-ref="continue" hidden></button>
     <button type="button" class="btn-start" data-ref="codex"></button>
+    <button type="button" class="btn-start" data-ref="tree">ÁRVORE</button>
     <p class="record" data-ref="record"></p>
   `;
 }
@@ -200,6 +201,7 @@ export const HeroSelectUI = {
       start: pick('[data-ref="start"]'),
       continue: pick('[data-ref="continue"]'),
       codex: pick('[data-ref="codex"]'),
+      tree: pick('[data-ref="tree"]'),
       record: pick('[data-ref="record"]'),
     };
 
@@ -216,6 +218,7 @@ export const HeroSelectUI = {
     });
     refs.continue.addEventListener('click', () => callbacks.onContinue?.());
     refs.codex.addEventListener('click', () => callbacks.onCodex?.());
+    refs.tree.addEventListener('click', () => callbacks.onOpenSkillTree?.());
 
     sprite = createSprite();
     spriteReady = null;

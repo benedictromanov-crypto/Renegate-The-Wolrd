@@ -35,6 +35,7 @@ function normalizeSave(data) {
     currentRun: isObject(data.currentRun) ? data.currentRun : null,
     codex: isObject(data.codex) ? data.codex : {},
     prefs: { ...base.prefs, ...(isObject(data.prefs) ? data.prefs : {}) },
+    ...(isObject(data.metaTree) && { metaTree: data.metaTree }),
   };
 }
 

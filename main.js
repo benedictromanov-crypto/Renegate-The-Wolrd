@@ -12,6 +12,8 @@ import { CodexUI } from './ui/codexUI.js';
 import { CombatUI } from './ui/combatUI.js';
 import { DeathUI } from './ui/deathUI.js';
 import { TransitionUI } from './ui/transitionUI.js';
+import { SkillTreeUI, getUnlockedTreeIds, awardTreePoints } from './ui/skillTreeUI.js';
+import { applyTreeBonusesToHero } from './data/skillTreeData.js';
 import { ENEMIES } from './data/enemies.js';
 import { getBiomeInfoForFloor, buildBiomeOrder } from './data/biomes.js';
 import { DEATH_QUOTES, pickRandomQuote } from './data/quotes.js';
@@ -84,7 +86,10 @@ function startRun({ heroId, heroName, biomeOrderMode }) {
   sandbox = false;
   TowerManager.startNewRun(heroId, heroName, biomeOrderMode);
   normalizeHero(gameState.hero);
+  applyTreeBonusesToHero(gameState.hero, getUnlockedTreeIds());
+  gameState.hero.dmg = gameState.hero.dmgRange; // a árvore recria o array
   Object.assign(gameState.tower, { kills: 0, turnsTotal: 0, critsLanded: 0 });
+  TowerManager._saveRun();
   startEncounter();
 }
 
@@ -126,6 +131,9 @@ function onVictory() {
   tower.kills = (tower.kills ?? 0) + 1;
   const fromFloor = tower.currentFloor;
   const isFinal = Math.abs(fromFloor) >= MAX_DEPTH;
+  if (!sandbox && gameState.combat?.enemy?.isMilestone) {
+    awardTreePoints({ bossPoints: Math.max(1, Math.floor(Math.abs(fromFloor) / 10)) });
+  }
 
   let healed = 0;
   let blessing = false;
@@ -191,6 +199,7 @@ function onHeroDeath(payload) {
     recordDeath(data);
     isNewCodex = registerDeathCodex(data);
     clearCurrentRun();
+    awardTreePoints({ depthPoints: Math.max(1, Math.floor(Math.abs(floor) / 3)) });
   }
   later(() => {
     audioManager.play('deathBell');
@@ -291,9 +300,11 @@ function boot() {
     onStart: startRun,
     onContinue: continueRun,
     onCodex: () => show('codex'),
+    onOpenSkillTree: () => show('skilltree'),
     onTitleClick,
   });
   CodexUI.mount($('screen-codex'), { onBack: () => show('select') });
+  SkillTreeUI.mount($('screen-skilltree'), { onBack: () => show('select') });
   CombatUI.mount($('screen-combat'), {
     onSkill: (skillId) => combatEngine.executeHeroSkill(skillId),
     onMenu: leaveCombat,
@@ -314,6 +325,7 @@ function boot() {
   screenManager.register('death', $('screen-death'), deathUI);
   screenManager.register('victory', $('screen-victory'), transitionUI.getVictoryController());
   screenManager.register('codex', $('screen-codex'), CodexUI);
+  screenManager.register('skilltree', $('screen-skilltree'), SkillTreeUI);
 
   eventBus.on('combat:victory', onVictory);
   eventBus.on('hero:death', onHeroDeath);
