@@ -2,7 +2,7 @@ import { GAME_CONFIG } from '../config/gameConfig.js';
 import { SKILLS } from '../data/skills.js';
 import { DEATH_QUOTES, pickRandomQuote } from '../data/quotes.js';
 import { eventBus } from './eventBus.js';
-import { gameState } from './gameState.js';
+import { gameState, getRunMods } from './gameState.js';
 import { getLightTier } from './lightStress.js';
 import { statusManager, getEquipmentExtras } from './statusManager.js';
 import { qteManager } from './qteManager.js';
@@ -60,7 +60,7 @@ export class CombatEngine {
   }
 
   _gainResource(hero, amount) {
-    if (amount) statusManager.addResource(hero, Math.round(amount * (1 + (this.law.resourceGainPct ?? 0) / 100)));
+    if (amount) statusManager.addResource(hero, Math.round(amount * (1 + ((this.law.resourceGainPct ?? 0) + getRunMods().resourceGainPct) / 100)));
   }
 
   startCombat(enemyInstance) {
@@ -68,7 +68,7 @@ export class CombatEngine {
     this.busy = false;
     const speedDice = cfg('speedDice', 5);
     const spdMod = getLawMods(enemyInstance?.floor ?? gameState.tower?.currentFloor, gameState.biomeOrder).spdModHero ?? 0;
-    const heroInit = statusManager.getEffectiveStats(this.hero).spd + spdMod + randInt(1, speedDice);
+    const heroInit = statusManager.getEffectiveStats(this.hero).spd + spdMod + getRunMods().flatSpd + randInt(1, speedDice);
     const enemyInit = stat(enemyInstance, 'spd') + randInt(1, speedDice);
 
     gameState.combat = {
@@ -217,15 +217,15 @@ export class CombatEngine {
 
     const hero = this.hero;
     const extras = hero.treeExtras ?? {};
-    const max = GAME_CONFIG.qte.maxComboHits + (extras.maxComboBonus || 0);
+    const max = GAME_CONFIG.qte.maxComboHits + (extras.maxComboBonus || 0) + getRunMods().maxComboBonus;
     const alive = () => this.combat === combat && combat.active
       && stat(combat.enemy, 'hp') > 0 && !this._heroFallen();
     let comboCount = 0;
 
     while (comboCount < max && alive()) {
       const step = await qteManager.runComboStep(comboCount, {
-        zoneBonusPct: (extras.qteZoneBonus || 0) + (this.law.qteZonePct ?? 0),
-        speedPenaltyPct: (extras.qteSpeedPenalty || 0) + (this.law.qteSpeedPct ?? 0),
+        zoneBonusPct: (extras.qteZoneBonus || 0) + (this.law.qteZonePct ?? 0) + getRunMods().qteZonePct,
+        speedPenaltyPct: (extras.qteSpeedPenalty || 0) + (this.law.qteSpeedPct ?? 0) + getRunMods().qteSpeedPct,
       });
       if (!alive()) return;
 
@@ -242,7 +242,7 @@ export class CombatEngine {
       await strike(
         { ...skill, lungePx: Math.round(skill.lungePx * 0.45), fps: EXTRA_FPS },
         {
-          dmgScale: step.dmgMult * (1 + (extras.comboDmgPct || 0) / 100),
+          dmgScale: step.dmgMult * (1 + ((extras.comboDmgPct || 0) + getRunMods().comboDmgPct) / 100),
           critBonus: step.critBonus,
         },
       );
@@ -314,9 +314,16 @@ export class CombatEngine {
     // leitura com relíquias; o HP continua sendo escrito no objeto real
     const effective = (actor) => {
       const stats = statusManager.getEffectiveStats(actor);
-      return { ...actor, ...stats, hp: actor.hp ?? stats.hp, dmg: stats.dmgRange };
+      const out = { ...actor, ...stats, hp: actor.hp ?? stats.hp, dmg: stats.dmgRange };
+      if (actor === this.hero) {
+        out.prot = (out.prot ?? 0) + mods.flatProt;
+        out.crit = (out.crit ?? 0) + mods.flatCrit;
+        out.dodge = (out.dodge ?? 0) + mods.flatDodge;
+      }
+      return out;
     };
-    const piercingBonus = heroAttacks ? getEquipmentExtras(attacker).armorPiercingBonus / 100 : 0;
+    const mods = getRunMods();
+    const piercingBonus = heroAttacks ? (getEquipmentExtras(attacker).armorPiercingBonus + mods.armorPiercingBonus) / 100 : 0;
     const source = heroAttacks ? effective(attacker) : attacker;
     const defense = heroAttacks ? target : effective(target);
     const acc = stat(source, 'acc') + (heroAttacks ? 0 : tier.enemyAcc);
@@ -331,7 +338,7 @@ export class CombatEngine {
       const [min, max] = damageRange(source);
       const prot = heroAttacks ? stat(defense, 'prot') + (law.enemyProtBonus ?? 0) : clamp(0, 85, stat(defense, 'prot'));
       const effectiveProt = prot * (1 - Math.min(1, (skill.armorPiercing || 0) + piercingBonus));
-      const power = (heroAttacks ? 1 : (1 + tier.enemyDmg) * (law.enemyDmgMult ?? 1)) * (law.dmgMultAll ?? 1);
+      const power = (heroAttacks ? mods.dmgMult : (1 + tier.enemyDmg) * (law.enemyDmgMult ?? 1) * mods.enemyDmgMult) * (law.dmgMultAll ?? 1);
       const mult = (1 + (skill.dmgMod || 0)) * (1 - effectiveProt / 100) * power * dmgScale;
       const heroCrit = heroAttacks ? tier.heroCrit + (gameState.tower?.floorMods?.critBonus ?? 0) : 0;
       const critChance = clamp(0, 95, stat(source, 'crit') + (skill.critBonus || 0) + critBonus + heroCrit + (law.critBonusAll ?? 0));
@@ -372,8 +379,8 @@ export class CombatEngine {
     if (!GAME_CONFIG.qte?.enabled || !GAME_CONFIG.qte.parryEnabled || this._heroFallen()) return null;
     const enemy = statusManager.getEffectiveStats(combat.enemy);
     const step = await qteManager.runParryStep(combat.parryStreak, {
-      zoneBonusPct: (hero.treeExtras?.qteZoneBonus || 0) + (this.law.qteZonePct ?? 0),
-      speedPenaltyPct: (hero.treeExtras?.qteSpeedPenalty || 0) + (this.law.qteSpeedPct ?? 0),
+      zoneBonusPct: (hero.treeExtras?.qteZoneBonus || 0) + (this.law.qteZonePct ?? 0) + getRunMods().qteZonePct,
+      speedPenaltyPct: (hero.treeExtras?.qteSpeedPenalty || 0) + (this.law.qteSpeedPct ?? 0) + getRunMods().qteSpeedPct,
       enemySpd: enemy.spd,
     });
     if (this.combat !== combat) return null;
@@ -400,7 +407,7 @@ export class CombatEngine {
     const [min, max] = damageRange({ ...this.hero, dmg: stats.dmgRange });
     const prot = clamp(0, 85, stat(enemy, 'prot') + (this.law.enemyProtBonus ?? 0));
     const damage = Math.max(1, Math.round(
-      randInt(min, max) * GAME_CONFIG.qte.parryCounterDmgMult * (1 - prot / 100) * (this.law.dmgMultAll ?? 1),
+      randInt(min, max) * GAME_CONFIG.qte.parryCounterDmgMult * (1 - prot / 100) * (this.law.dmgMultAll ?? 1) * getRunMods().dmgMult,
     ));
     this._setHp(enemy, stat(enemy, 'hp') - damage);
     this._hook('playHitEffects', 'enemy', { hit: true, crit: false, damage });

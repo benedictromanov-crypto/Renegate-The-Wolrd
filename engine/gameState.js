@@ -12,6 +12,7 @@ const createTowerState = () => ({
   boonsTaken: 0,
   critsLanded: 0,
   dodges: 0,
+  runMods: {},
 });
 
 export const gameState = {
@@ -49,6 +50,25 @@ export function setScreen(name) {
 
 export function recordDeath(deathInfo) {
   gameState.lastDeath = structuredClone(deathInfo);
+}
+
+// Multiplicadores partem de 1; os demais somam a partir de 0
+export function getRunMods() {
+  gameState.tower.runMods = gameState.tower.runMods || {};
+  return {
+    dmgMult: 1, enemyDmgMult: 1, healMult: 1,
+    resourceGainPct: 0, qteZonePct: 0, qteSpeedPct: 0, maxComboBonus: 0, comboDmgPct: 0,
+    armorPiercingBonus: 0, lightDrainMod: 0, flatProt: 0, flatSpd: 0, flatCrit: 0, flatDodge: 0,
+    ...gameState.tower.runMods,
+  };
+}
+
+// Deltas acumulam na run
+export function addRunMods(delta = {}) {
+  const current = getRunMods();
+  for (const [key, value] of Object.entries(delta)) {
+    gameState.tower.runMods[key] = current[key] + value;
+  }
 }
 
 // Saves antigos podem não ter os 3 slots

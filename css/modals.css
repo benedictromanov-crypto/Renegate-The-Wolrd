@@ -313,3 +313,33 @@ button.equip-slot { padding: 0; border: 0; background-color: transparent; cursor
   font-weight: bold;
   line-height: 1.5;
 }
+
+/* ---------- Fogueira Amaldiçoada ---------- */
+
+.campfire { width: min(720px, 100%); }
+.campfire__title { margin: 0 0 10px; color: #e8803a; letter-spacing: 0.1em; text-shadow: 0 0 16px #8b0f14; }
+.campfire__cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+
+.descent .pact-card {
+  display: flex;
+  flex: 1 1 190px;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 260px;
+  padding: 14px;
+  border: 2px solid #8b0f14;
+  border-radius: 4px;
+  background: linear-gradient(#1c0f0a, #070505);
+  font: inherit;
+}
+
+.descent .pact-card:hover:not(:disabled),
+.descent .pact-card:focus-visible { background: #2a130c; box-shadow: 0 0 18px #e8803a; }
+.descent .pact-card:disabled { cursor: default; opacity: 0.35; }
+.descent .pact-card.is-chosen { opacity: 1; border-color: #e8803a; box-shadow: 0 0 22px #e8803a; }
+
+.pact-card__name { color: #d4a653; }
+.pact-card__buff, .pact-card__safe { color: #7fbf6a; }
+.pact-card__curse { color: #e0453f; }
+.descent .campfire__skip { margin-top: 10px; }
+.campfire__outcome { margin: 10px 0 0; color: #e8c878; font-weight: bold; }

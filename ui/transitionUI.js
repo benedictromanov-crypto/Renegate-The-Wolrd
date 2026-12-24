@@ -98,6 +98,40 @@ function curioCard(curio, onChoice) {
   return card;
 }
 
+function campfireSection(pacts, onPick) {
+  const section = node('section', 'campfire');
+  const list = node('div', 'campfire__cards');
+  let decided = false;
+  const decide = (pact, card) => {
+    if (decided) return;
+    decided = true;
+    const result = pact ? onPick(pact) : null;
+    for (const b of section.querySelectorAll('button')) b.disabled = true;
+    card?.classList.add('is-chosen');
+    skip.remove();
+    section.append(node('p', 'campfire__outcome', pact
+      ? `Pacto selado: ${pact.name}. ${result ?? ''}`.trim()
+      : 'Você se afasta da fogueira.'));
+    section.closest('.descent')?.querySelector('.descent__go:not(:disabled)')?.focus({ preventScroll: true });
+  };
+  for (const pact of pacts) {
+    const card = node('button', 'pact-card');
+    card.type = 'button';
+    card.append(
+      node('strong', 'pact-card__name', pact.name),
+      node('span', 'pact-card__buff', pact.buff),
+      node('span', pact.curse ? 'pact-card__curse' : 'pact-card__safe', pact.curse ?? 'Sem maldição'),
+    );
+    card.addEventListener('click', () => decide(pact, card));
+    list.append(card);
+  }
+  const skip = node('button', 'campfire__skip', 'PULAR PACTO');
+  skip.type = 'button';
+  skip.addEventListener('click', () => decide(null));
+  section.append(node('h3', 'campfire__title', '🔥 FOGUEIRA AMALDIÇOADA'), list, skip);
+  return section;
+}
+
 // Andares são exibidos sempre como negativos
 const depth = (floor) => `-${Math.abs(Number(floor) || 0)}`;
 
@@ -110,10 +144,10 @@ export class TransitionUI {
     this.onKey = this.#handleKey.bind(this);
   }
 
-  mount(transitionEl, victoryEl, { onContinue, onRestart, onEquip, onResolveCurio } = {}) {
+  mount(transitionEl, victoryEl, { onContinue, onRestart, onEquip, onResolveCurio, onPact } = {}) {
     this.transitionEl = transitionEl;
     this.victoryEl = victoryEl;
-    this.handlers = { onContinue, onRestart, onEquip, onResolveCurio };
+    this.handlers = { onContinue, onRestart, onEquip, onResolveCurio, onPact };
     injectStyle();
     document.removeEventListener('keydown', this.onKey);
     document.addEventListener('keydown', this.onKey);
@@ -121,7 +155,7 @@ export class TransitionUI {
 
   showTransition(info = {}) {
     if (!this.transitionEl) return;
-    const { fromFloor, toFloor, biomeName, isBiomeStart, healed, blessing, relic, currentItem, curio } = info;
+    const { fromFloor, toFloor, biomeName, isBiomeStart, healed, blessing, relic, currentItem, curio, pacts } = info;
     const root = node('div', 'descent');
 
     root.append(
@@ -172,6 +206,8 @@ export class TransitionUI {
       });
       root.append(card);
     }
+    // opcional: não trava o botão de descer
+    if (pacts?.length) root.append(campfireSection(pacts, (pact) => this.handlers.onPact?.(pact)));
     root.append(button);
 
     this.pending = true;

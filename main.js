@@ -2,13 +2,14 @@
 import { GAME_CONFIG } from './config/gameConfig.js';
 import { eventBus } from './engine/eventBus.js';
 import { saveProgress, clearCurrentRun, registerDeathCodex } from './engine/storage.js';
-import { gameState, createHeroInstance, recordDeath, setScreen, ensureEquipment } from './engine/gameState.js';
+import { gameState, createHeroInstance, recordDeath, setScreen, ensureEquipment, getRunMods } from './engine/gameState.js';
 import { TowerManager } from './engine/towerManager.js';
 import { CombatEngine } from './engine/combatEngine.js';
 import { audioManager } from './engine/audioManager.js';
 import { applyEquipChange } from './engine/statusManager.js';
 import { rollRelicDrop, RELICS } from './data/relics.js';
 import { rollCurioForFloor } from './data/curios.js';
+import { rollCampfirePacts } from './data/campfirePacts.js';
 import { resetTorch, getLight, getCharges, drainTorch, rewardTorchCharge, scaleTreePoints } from './engine/lightStress.js';
 import { screenManager } from './ui/screenManager.js';
 import { HeroSelectUI } from './ui/heroSelectUI.js';
@@ -100,7 +101,10 @@ function resolveCurio(choice) {
     hero.maxHp += fx.maxHp;
     hero.hp += fx.maxHp;
   }
-  if (fx.hpPct) hero.hp += Math.sign(fx.hpPct) * Math.round(hero.maxHp * Math.abs(fx.hpPct));
+  if (fx.hpPct) {
+    const healMult = fx.hpPct > 0 ? getRunMods().healMult : 1;
+    hero.hp += Math.sign(fx.hpPct) * Math.round(hero.maxHp * Math.abs(fx.hpPct) * healMult);
+  }
   hero.hp = clamp(1, hero.maxHp, hero.hp);
   if (fx.dmg) hero.dmgRange.forEach((value, i) => { hero.dmgRange[i] = value + fx.dmg; });
   if (fx.light || fx.lightSet) tower.light = clamp(0, 100, fx.lightSet ?? getLight() + fx.light);
@@ -126,6 +130,14 @@ function resolveCurio(choice) {
     relic,
     currentItem: relic ? hero.equipment[relic.slot] : null,
   };
+}
+
+function choosePact(pact) {
+  TowerManager.applyCampfirePact(pact, { save: !sandbox });
+  const { depthPoints, bossPoints } = pact.fx ?? {};
+  if (!sandbox && (depthPoints || bossPoints)) awardTreePoints({ depthPoints, bossPoints });
+  const { hero } = gameState;
+  return `HP ${hero.hp}/${hero.maxHp} · Luz ${getLight()}`;
 }
 
 async function startEncounter(forcedEnemyId, prepared) {
@@ -215,7 +227,7 @@ function onVictory() {
   drainTorch();
   // a lei só ajusta se houve dreno (tocha ativa)
   if (getLight() < lightBefore) {
-    tower.light = clamp(0, 100, getLight() - (lawMods(fromFloor).lightDrainMod ?? 0));
+    tower.light = clamp(0, 100, getLight() - (lawMods(fromFloor).lightDrainMod ?? 0) - getRunMods().lightDrainMod);
   }
 
   // ainda há inimigos no andar: sem cura e sem transição
@@ -244,7 +256,7 @@ function onVictory() {
   } else if (!isFinal) {
     const before = hero.hp;
     hero.hp = Math.min(hero.maxHp, before
-      + Math.round(hero.maxHp * GAME_CONFIG.combat.postCombatHealPct * (lawMods(fromFloor).healMult ?? 1)));
+      + Math.round(hero.maxHp * GAME_CONFIG.combat.postCombatHealPct * (lawMods(fromFloor).healMult ?? 1) * getRunMods().healMult));
     healed = hero.hp - before;
   }
 
@@ -280,6 +292,7 @@ function onVictory() {
     relic,
     currentItem: relic ? hero.equipment[relic.slot] : null,
     curio: rollCurioForFloor(fromFloor, Boolean(relic)),
+    pacts: depth % 10 === 0 ? rollCampfirePacts(3) : null,
   }));
 }
 
@@ -424,6 +437,7 @@ function boot() {
     },
     onRestart: backToSelect,
     onResolveCurio: resolveCurio,
+    onPact: choosePact,
     onEquip: (relic) => {
       applyEquipChange(gameState.hero, relic);
       if (!sandbox) TowerManager._saveRun();

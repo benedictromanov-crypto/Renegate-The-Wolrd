@@ -1,7 +1,7 @@
 import { GAME_CONFIG } from '../config/gameConfig.js';
 import { ENEMIES } from '../data/enemies.js';
 import { BIOMES, buildBiomeOrder, getBiomeInfoForFloor, getLawMods } from '../data/biomes.js';
-import { gameState, createHeroInstance } from './gameState.js';
+import { gameState, createHeroInstance, getRunMods, addRunMods } from './gameState.js';
 import { eventBus } from './eventBus.js';
 import { getEquipmentExtras } from './statusManager.js';
 import { loadSave, saveProgress, saveCurrentRun, clearCurrentRun } from './storage.js';
@@ -30,7 +30,7 @@ export const TowerManager = {
   startNewRun(heroId, heroName, biomeOrderMode) {
     clearCurrentRun();
     gameState.biomeOrder = buildBiomeOrder(biomeOrderMode);
-    gameState.tower = { currentFloor: -1, deepestFloor: -1, waveIndex: 1, waveTotal: 1 };
+    gameState.tower = { currentFloor: -1, deepestFloor: -1, waveIndex: 1, waveTotal: 1, runMods: {} };
     gameState.hero = createHeroInstance(heroId, heroName);
     gameState.lastDeath = null;
     saveProgress({ lastDeath: null });
@@ -44,6 +44,7 @@ export const TowerManager = {
     if (!run?.hero) return false;
     gameState.hero = run.hero;
     gameState.tower = { ...run.tower };
+    gameState.tower.runMods = gameState.tower.runMods || {};
     gameState.biomeOrder = run.biomeOrder;
     gameState.lastDeath = null;
     return true;
@@ -170,7 +171,7 @@ export const TowerManager = {
     const pct = GAME_CONFIG.combat.postCombatHealPct + (hero.treeExtras?.healPctBonus ?? 0) / 100;
     const relicHeal = Math.max(0, 1 + getEquipmentExtras(hero).healPctBonus / 100);
     const lawHeal = getLawMods(gameState.tower.currentFloor, gameState.biomeOrder).healMult ?? 1;
-    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * pct * relicHeal * lawHeal));
+    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * pct * relicHeal * lawHeal * getRunMods().healMult));
     this._saveRun();
     return hero.hp - before;
   },
@@ -183,7 +184,7 @@ export const TowerManager = {
     const lawHeal = getLawMods(abs, gameState.biomeOrder).healMult ?? 1;
     hero.maxHp += hpUp;
     hero.hp = Math.min(hero.maxHp, hero.hp + hpUp
-      + Math.round(hero.maxHp * milestoneHealPct * lawHeal * Math.max(0, 1 + getEquipmentExtras(hero).healPctBonus / 100)));
+      + Math.round(hero.maxHp * milestoneHealPct * lawHeal * getRunMods().healMult * Math.max(0, 1 + getEquipmentExtras(hero).healPctBonus / 100)));
     if (typeof hero.base === 'number') hero.base += dmgUp;
     else if (hero.base?.dmg != null) hero.base.dmg += dmgUp;
     const range = hero.dmgRange ?? hero.base?.dmgRange;
@@ -191,6 +192,25 @@ export const TowerManager = {
     else if (range) Object.keys(range).forEach((k) => { range[k] += dmgUp; });
     this._saveRun();
     return true;
+  },
+
+  // Parte do pacto que mexe no herói/torre; pontos de árvore ficam no main
+  applyCampfirePact(pact, { save = true } = {}) {
+    const { hero, tower } = gameState;
+    const { fx = {}, mods } = pact;
+    addRunMods(mods);
+    if (fx.maxHpPct) hero.maxHp = Math.max(1, Math.round(hero.maxHp * (1 + fx.maxHpPct)));
+    if (fx.maxHp) {
+      hero.maxHp += fx.maxHp;
+      hero.hp += fx.maxHp;
+    }
+    if (fx.healPct) hero.hp += Math.round(hero.maxHp * fx.healPct * getRunMods().healMult);
+    if (fx.hpCurrentPct) hero.hp = Math.round(hero.hp * (1 + fx.hpCurrentPct));
+    hero.hp = Math.max(1, Math.min(hero.maxHp, hero.hp));
+    if (fx.lightSet !== undefined) tower.light = fx.lightSet;
+    if (fx.charges) tower.torchCharges = Math.min(3, (tower.torchCharges ?? 0) + fx.charges);
+    if (fx.resourceSet !== undefined) hero.stats.recurso = fx.resourceSet;
+    if (save) this._saveRun();
   },
 
   advanceToNextFloor() {
