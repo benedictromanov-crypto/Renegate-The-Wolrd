@@ -1,0 +1,12 @@
+{
+  "name": "abyssal-tower",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:android": "node scripts/build-android.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}
