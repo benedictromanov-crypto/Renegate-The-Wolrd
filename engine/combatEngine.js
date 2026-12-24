@@ -346,8 +346,8 @@ export class CombatEngine {
   _heroDown(killer) {
     const combat = this.combat;
     this._emit('hero:zeroHp', { hero: this.hero, killer });
-    // v1: flag desligada; a mecânica Death's Door entra em fase futura
-    if (GAME_CONFIG.features?.enableDeathsDoor) return;
+    // Porta da Morte só segura a morte se o hook existir e devolver true (evita softlock a 0 HP)
+    if (GAME_CONFIG.features?.enableDeathsDoor && this.hooks.resolveDeathsDoor?.(killer) === true) return;
 
     combat.active = false;
     combat.turn = null;

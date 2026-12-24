@@ -58,14 +58,29 @@ export const GAME_CONFIG = {
     minGoodZone: 0.06,
     perfectFraction: 0.34,
     armDelayMs: 120,
+
+    // Parry: dificuldade cresce a cada defesa seguida
+    parryEnabled: true,
+    parryBaseSpeed: 1.0,
+    parrySpeedMultPerStreak: 1.24,
+    parrySpeedMax: 2.9,
+    parryBaseGoodZone: 0.26,
+    parryZoneDecayPerStreak: 0.036,
+    parryMinGoodZone: 0.06,
+    parryPerfectFraction: 0.32,
+    parryGoodDmgMult: 0.65,
+    parryPerfectDmgMult: 0.35,
+    parryCounterDmgMult: 0.45,
   },
 
   // Ganchos da v2
   features: {
-    enableDeathsDoor: false,
+    enableDeathsDoor: true,
     enableStress: false,
     enableLightMechanics: true,
   },
+
+  deathsDoor: { resistBase: 0.65, resistDecayPerSurvive: 0.10, dmgPenaltyPct: 15, dodgePenalty: 10 },
 
   torch: { startLight: 100, drainPerEnemy: 7, maxCharges: 3, restoreAmount: 35 },
 

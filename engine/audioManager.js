@@ -108,6 +108,17 @@ const SFX = {
     tone({ freq: 180, to: 45, dur: 0.3, gain: 0.32 });
     tone({ freq: 880, to: 1760, dur: 0.18, gain: 0.12, type: 'square', at: 0.05 });
   },
+  heartbeat() {
+    // tum-tum: segunda batida mais fraca
+    tone({ freq: 72, to: 42, dur: 0.16, gain: 0.3, attack: 0.02 });
+    tone({ freq: 62, to: 36, dur: 0.2, gain: 0.22, at: 0.22, attack: 0.02 });
+  },
+  parryClang() {
+    noise({ freq: 5200, dur: 0.05, gain: 0.3, filter: 'highpass', attack: 0.002 });
+    [1480, 2217, 3520].forEach((freq, i) => {
+      tone({ freq, dur: 0.28 - i * 0.05, gain: 0.14 - i * 0.03, type: 'triangle', attack: 0.002 });
+    });
+  },
   miss() {
     noise({ freq: 1400, to: 350, dur: 0.22, gain: 0.14, attack: 0.07 });
   },

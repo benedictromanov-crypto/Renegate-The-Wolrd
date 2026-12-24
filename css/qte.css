@@ -83,3 +83,21 @@
 }
 .combo-badge--perfect { color: #fff4d0; border-color: #e0b451; }
 .combo-badge--miss { color: #e2685c; border-color: #a3342c; }
+
+/* Parry: carmesim/prata, distinto do combo dourado */
+.qte-parry .qte-box {
+  border-color: #c9ced8;
+  box-shadow: 0 0 0 1px #8e1020, 0 8px 28px rgba(0, 0, 0, 0.7), inset 0 0 22px rgba(160, 16, 36, 0.55);
+}
+.qte-parry .qte-label { color: #e8ecf4; text-shadow: 0 0 10px #b3122a, 0 2px 0 #000; }
+.qte-parry .qte-bar { background: linear-gradient(#0a0205, #2a070d); border-color: #8d94a3; }
+.qte-parry .qte-good { background: linear-gradient(#c0182f, #630913); box-shadow: 0 0 8px rgba(192, 24, 47, 0.7); }
+.qte-parry .qte-perfect { background: #eef2fa; animation-name: qte-pulse-silver; }
+.qte-parry .qte-cursor { background: #dfe6f5; box-shadow: 0 0 8px 3px rgba(200, 215, 245, 0.85); }
+#qte-overlay.qte-parry[data-result="perfect"] .qte-feedback { color: #eef2fa; }
+#qte-overlay.qte-parry[data-result="good"] .qte-feedback { color: #c9ced8; }
+
+@keyframes qte-pulse-silver {
+  from { filter: brightness(0.85); box-shadow: 0 0 4px #dfe6f5; }
+  to { filter: brightness(1.15); box-shadow: 0 0 14px #fff; }
+}

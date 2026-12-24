@@ -2,6 +2,7 @@
 import { GAME_CONFIG } from '../config/gameConfig.js';
 
 const FEEDBACK = { perfect: 'PERFEITO!', good: 'BOM!', miss: 'QUEBROU!' };
+const PARRY_FEEDBACK = { perfect: 'CONTRA-ATAQUE!', good: 'APARADO!', miss: 'ATINGIDO!' };
 const FEEDBACK_MS = 320;
 
 function outcome(result) {
@@ -13,13 +14,24 @@ function outcome(result) {
   };
 }
 
-function buildOverlay(comboStep, left, goodWidth, perfectWidth, center) {
+function parryOutcome(result) {
+  const cfg = GAME_CONFIG.qte;
+  return {
+    result,
+    dmgMult: result === 'perfect' ? cfg.parryPerfectDmgMult : result === 'good' ? cfg.parryGoodDmgMult : 1,
+    counter: result === 'perfect',
+    resourceGain: result === 'perfect' ? 8 : result === 'good' ? 4 : 0,
+  };
+}
+
+function buildOverlay({ title, aria, variant }, left, goodWidth, perfectWidth, center) {
   const pct = (v) => `${(v * 100).toFixed(2)}%`;
   const el = document.createElement('div');
   el.id = 'qte-overlay';
+  if (variant) el.classList.add(variant);
   el.innerHTML = `
-    <div class="qte-box" role="dialog" aria-label="Combo">
-      <div class="qte-label">COMBO x${comboStep + 1}!</div>
+    <div class="qte-box" role="dialog" aria-label="${aria}">
+      <div class="qte-label">${title}</div>
       <div class="qte-bar">
         <div class="qte-good" style="left:${pct(left)};width:${pct(goodWidth)}"></div>
         <div class="qte-perfect" style="left:${pct(center - perfectWidth / 2)};width:${pct(perfectWidth)}"></div>
@@ -64,7 +76,43 @@ export const qteManager = {
     const rawCenter = comboStep === 0 ? 0.5 : 0.18 + Math.random() * 0.64;
     const center = Math.min(1 - half, Math.max(half, rawCenter));
 
-    const overlay = buildOverlay(comboStep, center - half, goodWidth, perfectWidth, center);
+    const overlay = buildOverlay(
+      { title: `COMBO x${comboStep + 1}!`, aria: 'Combo' },
+      center - half, goodWidth, perfectWidth, center,
+    );
+    return this.runBar(overlay, { speed, center, half, perfectWidth, feedback: FEEDBACK, toOutcome: outcome });
+  },
+
+  async runParryStep(parryStreak = 0, { zoneBonusPct = 0, speedPenaltyPct = 0, enemySpd = 5 } = {}) {
+    const cfg = GAME_CONFIG.qte;
+    // Desligado ou já em execução: golpe inimigo segue com dano cheio
+    if (!cfg.enabled || !cfg.parryEnabled || this.active) return parryOutcome('miss');
+    this.active = true;
+
+    const speed = Math.min(cfg.parrySpeedMax, cfg.parryBaseSpeed
+      * (cfg.parrySpeedMultPerStreak ** parryStreak)
+      * (1 + speedPenaltyPct / 100)
+      * (1 + Math.max(0, enemySpd - 5) * 0.02));
+    const goodWidth = Math.min(1, Math.max(
+      cfg.parryMinGoodZone,
+      (cfg.parryBaseGoodZone - parryStreak * cfg.parryZoneDecayPerStreak) * (1 + zoneBonusPct / 100),
+    ));
+    const perfectWidth = goodWidth * cfg.parryPerfectFraction;
+    const half = goodWidth / 2;
+    const rawCenter = parryStreak >= 1 ? 0.3 + Math.random() * 0.52 : 0.6;
+    const center = Math.min(1 - half, Math.max(half, rawCenter));
+
+    const title = parryStreak >= 1 ? `DEFENDER x${parryStreak + 1}!` : 'APARAR!';
+    const overlay = buildOverlay(
+      { title, aria: 'Aparar', variant: 'qte-parry' },
+      center - half, goodWidth, perfectWidth, center,
+    );
+    return this.runBar(overlay, { speed, center, half, perfectWidth, feedback: PARRY_FEEDBACK, toOutcome: parryOutcome });
+  },
+
+  // Loop comum: cursor, entrada (toque/clique/Espaço/Enter) e resultado
+  runBar(overlay, { speed, center, half, perfectWidth, feedback, toOutcome }) {
+    const cfg = GAME_CONFIG.qte;
     const cursor = overlay.querySelector('.qte-cursor');
 
     return new Promise((resolve) => {
@@ -79,14 +127,14 @@ export const qteManager = {
         done = true;
         cancelAnimationFrame(raf);
         overlay.dataset.result = result;
-        overlay.querySelector('.qte-feedback').textContent = FEEDBACK[result];
+        overlay.querySelector('.qte-feedback').textContent = feedback[result];
         // Listeners ficam até o fim do feedback para a tecla não vazar pro combate
         setTimeout(() => {
           window.removeEventListener('keydown', onKey, true);
           window.removeEventListener('keyup', onKeyUp, true);
           overlay.remove();
           this.active = false;
-          resolve(outcome(result));
+          resolve(toOutcome(result));
         }, FEEDBACK_MS);
       };
 
