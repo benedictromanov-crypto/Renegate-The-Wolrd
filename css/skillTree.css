@@ -133,7 +133,6 @@
 .st-links { overflow: visible; }
 
 /* ---------- Conexões ---------- */
-/* O SVG precisa definir <filter id="st-glow" filterUnits="userSpaceOnUse"> com <feGaussianBlur> + <feMerge> */
 
 .st-link {
   fill: none;
@@ -150,40 +149,37 @@
   animation: st-dash 1s linear infinite;
 }
 
-.st-link.is-unlocked {
-  stroke-width: 5;
-  filter: url(#st-glow);
-  animation: st-pulse 1.8s ease-in-out infinite;
-}
+.st-link.is-unlocked { stroke-width: 4; }
+
+/* halo neon: traço largo translúcido, sem filtro (leve no celular) */
+.st-halo { stroke: var(--zone); stroke-width: 14; stroke-linecap: round; opacity: 0; }
+.st-halo.is-unlocked { opacity: 0.35; }
 
 @keyframes st-dash { to { stroke-dashoffset: -16; } }
-
-@keyframes st-pulse {
-  0%, 100% { opacity: 0.75; stroke-width: 4; }
-  50% { opacity: 1; stroke-width: 6; }
-}
 
 /* ---------- Nós ---------- */
 
 .st-node {
-  --size: 24px;
+  --size: 16px;
+  min-width: 7px;
+  min-height: 7px;
   position: absolute;
   width: var(--size);
   height: var(--size);
   padding: 0;
   transform: translate(-50%, -50%);
-  border: 2px solid var(--zone);
+  border: 1.5px solid var(--zone);
   border-radius: 50%;
   background: var(--zone-fill);
   cursor: pointer;
   transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
 }
 
-.st-node[data-tier="2"] { --size: 28px; }
-.st-node[data-tier="3"] { --size: 33px; }
-.st-node[data-tier="4"] { --size: 39px; border-width: 3px; }
-.st-node[data-tier="5"] { --size: 46px; border-width: 4px; }
-.st-node[data-zone="core"] { --size: 60px; border-width: 4px; }
+.st-node[data-tier="2"] { --size: 19px; }
+.st-node[data-tier="3"] { --size: 22px; }
+.st-node[data-tier="4"] { --size: 28px; border-width: 2.5px; }
+.st-node[data-tier="5"] { --size: 34px; border-width: 3px; }
+.st-node[data-zone="core"] { --size: 56px; border-width: 4px; }
 
 .st-node.is-locked { opacity: 0.45; filter: grayscale(0.6); }
 .st-node.is-available { box-shadow: 0 0 10px var(--zone); }
@@ -196,7 +192,12 @@
 .st-node:hover,
 .st-node:focus-visible,
 .st-node.is-selected { transform: translate(-50%, -50%) scale(1.25); opacity: 1; filter: none; }
-.st-node.is-selected { outline: 2px solid var(--st-gold); outline-offset: 3px; }
+.st-node.is-selected {
+  z-index: 2;
+  transform: translate(-50%, -50%) scale(1.5);
+  outline: 2px solid var(--st-gold);
+  outline-offset: 2px;
+}
 
 /* ---------- Tooltip lateral ---------- */
 

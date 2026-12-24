@@ -7,7 +7,7 @@ import { loadSave, saveProgress } from '../engine/storage.js';
 
 const BG = 'assets/skilltree/skill_tree_bg.png';
 const WORLD = 1600;
-const MAX_SCALE = 3;
+const MAX_SCALE = 4.8;
 const DRAG_THRESHOLD = 6;
 const COST_LABELS = { depth: 'Profundidade', boss: 'Chefe' };
 
@@ -56,6 +56,7 @@ let selected = null;
 let view = { x: 0, y: 0, scale: 0.5 };
 const nodeEls = new Map();
 const linkEls = new Map();
+const haloEls = new Map();
 const pointers = new Map();
 let gesture = null;
 let suppressClick = false;
@@ -70,7 +71,8 @@ function template() {
     .map((n) => {
       const p = SKILL_TREE_MAP[n.parent];
       const at = (v) => (v / 100) * WORLD;
-      return `<line class="st-link" data-link="${n.id}" data-zone="${n.zone}" x1="${at(p.x)}" y1="${at(p.y)}" x2="${at(n.x)}" y2="${at(n.y)}"/>`;
+      const line = `data-zone="${n.zone}" x1="${at(p.x)}" y1="${at(p.y)}" x2="${at(n.x)}" y2="${at(n.y)}"`;
+      return `<line class="st-halo" data-halo="${n.id}" ${line}/><line class="st-link" data-link="${n.id}" ${line}/>`;
     })
     .join('');
   const nodes = SKILL_TREE_NODES
@@ -95,12 +97,6 @@ function template() {
       <div class="st-world" data-ref="world">
         <img class="st-bg" src="${BG}" alt="" draggable="false">
         <svg class="st-links" viewBox="0 0 ${WORLD} ${WORLD}" aria-hidden="true">
-          <defs>
-            <filter id="st-glow" filterUnits="userSpaceOnUse" x="0" y="0" width="${WORLD}" height="${WORLD}">
-              <feGaussianBlur stdDeviation="5" result="blur"/>
-              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-            </filter>
-          </defs>
           ${links}
         </svg>
         ${nodes}
@@ -174,7 +170,7 @@ function focusNode(node) {
     cx = side === 'left' ? used + (w - used) / 2 : (w - used) / 2;
   }
 
-  view.scale = 2.45 - (node.tier - 1) * 0.075;
+  view.scale = narrow ? 3.2 : 2.7;
   view.x = cx - (node.x / 100) * WORLD * view.scale;
   view.y = cy - (node.y / 100) * WORLD * view.scale;
   applyView('0.45s');
@@ -218,7 +214,7 @@ function refresh() {
   for (const node of SKILL_TREE_NODES) {
     const unlocked = isNodeUnlocked(node.id, tree.unlocked);
     const reachable = isNodeReachable(node.id, tree.unlocked);
-    for (const el of [nodeEls.get(node.id), linkEls.get(node.id)]) {
+    for (const el of [nodeEls.get(node.id), linkEls.get(node.id), haloEls.get(node.id)]) {
       if (!el) continue;
       el.classList.toggle('is-unlocked', unlocked);
       el.classList.toggle('is-available', reachable);
@@ -348,6 +344,7 @@ export const SkillTreeUI = {
     }
     root.querySelectorAll('.st-node').forEach((n) => nodeEls.set(n.dataset.id, n));
     root.querySelectorAll('.st-link').forEach((l) => linkEls.set(l.dataset.link, l));
+    root.querySelectorAll('.st-halo').forEach((l) => haloEls.set(l.dataset.halo, l));
 
     root.onclick = onClick;
     const { viewport } = refs;

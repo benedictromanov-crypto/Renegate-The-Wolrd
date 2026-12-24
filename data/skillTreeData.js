@@ -1,4 +1,4 @@
-// Árvore de habilidades: 101 nós (core + defesa, agilidade, ataque e raízes)
+// Árvore de habilidades: 301 nós (core + 150 na copa + 150 raízes)
 // Coordenadas x/y em % de assets/skilltree/skill_tree_bg.png
 
 export const TREE_ZONES = {
@@ -23,7 +23,13 @@ const STAT_INFO = {
   defensePct: { label: 'Defesa geral', unit: '%' },
   agilityPct: { label: 'Agilidade geral', unit: '%' },
   attackPct: { label: 'Ataque geral', unit: '%' },
+  qteZoneBonus: { label: 'Zona de acerto do QTE', unit: '%' },
+  comboDmgPct: { label: 'Dano de combo', unit: '%' },
+  maxComboBonus: { label: 'Combo máximo', unit: '' },
+  qteSpeedPenalty: { label: 'Velocidade do QTE', unit: '%' },
 };
+
+const QTE_KEYS = ['qteZoneBonus', 'comboDmgPct', 'maxComboBonus', 'qteSpeedPenalty'];
 
 // Força por tier (1 a 5)
 const TIER_VALUES = {
@@ -148,7 +154,135 @@ function rootNodes() {
   );
 }
 
-export const SKILL_TREE_NODES = [
+/* ---------- Expansão procedural (semente fixa: posições iguais em todo load) ---------- */
+
+const SEED = 0x0ab155a1;
+const RELAX_STEPS = 18;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const CROWN = [
+  { zone: 'defense', prefix: 'd', first: 18, count: 33, box: [3, 42, 3, 49], keys: ['maxHp', 'prot', 'healPct'],
+    names: ['Cerne', 'Casca', 'Baluarte', 'Seiva', 'Carapaça'] },
+  { zone: 'agility', prefix: 'a', first: 17, count: 34, box: [34, 66, 3, 49], keys: ['dodge', 'spd', 'acc', 'resourceGain'],
+    names: ['Brisa', 'Pluma', 'Vulto', 'Orvalho', 'Sussurro'] },
+  { zone: 'attack', prefix: 'k', first: 18, count: 33, box: [58, 97, 3, 49], keys: ['dmg', 'crit', 'armorPiercing'],
+    names: ['Farpa', 'Presa', 'Cutelo', 'Brasa', 'Ferrão'] },
+];
+const ROOTS = { zone: 'roots', prefix: 'x', first: 51, count: 100, box: [3, 97, 59, 97],
+  names: ['Radícula', 'Tubérculo', 'Veio Negro', 'Gavinha', 'Rizoma'] };
+const SUFFIXES = ['Sombria', 'Antiga', 'Voraz', 'Oca', 'Ritual', 'Profana', 'Eterna'];
+const NEW_ROOT_BUFF = [2, 3, 4, 5, 7];
+const NEW_ROOT_DEBUFF = [1, 1, 2, 2, 3];
+
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const within = (v, min, max) => Math.min(max, Math.max(min, v));
+
+// Melhor candidato: o ponto sorteado mais distante de todos os nós existentes
+function freeSpot(rand, [x0, x1, y0, y1], all) {
+  let best = null;
+  for (let i = 0; i < 60; i++) {
+    const p = { x: x0 + rand() * (x1 - x0), y: y0 + rand() * (y1 - y0) };
+    const gap = Math.min(...all.map((n) => dist(p, n)));
+    if (!best || gap > best.gap) best = { ...p, gap };
+  }
+  return best;
+}
+
+// O pai é sempre um nó já criado da mesma zona: grafo acíclico por construção
+function grow(rand, spec, index, all) {
+  const { x, y } = freeSpot(rand, spec.box, all);
+  const parent = all
+    .filter((n) => n.zone === spec.zone)
+    .reduce((a, b) => (dist(b, { x, y }) < dist(a, { x, y }) ? b : a));
+  const tier = within(parent.tier + (rand() < 0.4 ? 1 : 0), 2, 5);
+  const num = spec.first + index;
+  all.push({
+    id: `${spec.prefix}${num}`,
+    zone: spec.zone,
+    name: `${spec.names[index % spec.names.length]} ${SUFFIXES[index % SUFFIXES.length]} ${num}`,
+    tier, x, y, parent: parent.id,
+    cost: tier,
+    costType: spec.zone === 'roots' ? 'boss' : 'depth',
+    stats: {},
+    debuffs: {},
+    box: spec.box,
+  });
+}
+
+function assignStats(nodes) {
+  const parents = new Set(nodes.map((n) => n.parent));
+  const maxComboLeft = { defense: 1, agility: 1, attack: 1, roots: 2 };
+  let high = 0;
+  let root = 0;
+  for (const node of nodes.filter((n) => n.box)) {
+    const t = node.tier - 1;
+    const crown = CROWN.find((c) => c.zone === node.zone);
+    if (crown) {
+      const key = crown.keys[Number(node.id.slice(1)) % crown.keys.length];
+      node.stats[key] = TIER_VALUES[key][t];
+      if (node.tier >= 4) {
+        const kind = high++ % 4;
+        if (kind === 0) node.stats.qteZoneBonus = node.tier - 1;
+        if (kind === 2) node.stats.comboDmgPct = node.tier === 5 ? 6 : 4;
+      }
+    } else {
+      const i = root++;
+      const buff = i % 3;
+      const nerf = (buff + 1 + (i % 2)) % 3;
+      node.stats[ROOT_BRANCHES[buff]] = NEW_ROOT_BUFF[t];
+      node.debuffs[ROOT_BRANCHES[nerf]] = -NEW_ROOT_DEBUFF[t];
+      if (i % 5 === 1) node.stats.qteZoneBonus = node.tier;
+      if (i % 5 === 3) node.stats.comboDmgPct = node.tier + 2;
+      if (i % 7 === 3) node.debuffs.qteSpeedPenalty = node.tier + 1;
+    }
+    if (node.tier >= 4 && !parents.has(node.id) && maxComboLeft[node.zone] > 0) {
+      maxComboLeft[node.zone]--;
+      node.stats.maxComboBonus = 1;
+    }
+  }
+}
+
+// Repulsão: só os nós novos se movem, sem sair da própria região
+function relax(nodes) {
+  for (let step = 0; step < RELAX_STEPS; step++) {
+    for (const a of nodes) {
+      if (!a.box) continue;
+      const min = a.zone === 'roots' ? 3.4 : 3.6;
+      for (const b of nodes) {
+        const d = dist(a, b);
+        if (a === b || d >= min) continue;
+        const push = (min - d) / (b.box ? 2 : 1);
+        a.x = within(a.x + ((a.x - b.x) / (d || 1)) * push, a.box[0], a.box[1]);
+        a.y = within(a.y + (d ? (a.y - b.y) / d : 1) * push, a.box[2], a.box[3]);
+      }
+    }
+  }
+}
+
+function expandTree(base) {
+  const rand = mulberry32(SEED);
+  const all = [...base];
+  for (let i = 0; i < 34; i++) {
+    for (const spec of CROWN) if (i < spec.count) grow(rand, spec, i, all);
+  }
+  for (let i = 0; i < ROOTS.count; i++) grow(rand, ROOTS, i, all);
+  assignStats(all);
+  relax(all);
+  return all.map(({ box, ...node }) => (
+    box ? { ...node, x: Math.round(node.x * 100) / 100, y: Math.round(node.y * 100) / 100 } : node
+  ));
+}
+
+const BASE_NODES = [
   {
     id: 'core', zone: 'core', name: 'Coração da Árvore', tier: 1, x: 50, y: 55.5,
     parent: null, cost: 0, costType: 'depth', stats: {}, debuffs: {},
@@ -158,6 +292,8 @@ export const SKILL_TREE_NODES = [
   ...branchNodes('attack', ATTACK),
   ...rootNodes(),
 ];
+
+export const SKILL_TREE_NODES = expandTree(BASE_NODES);
 
 export const SKILL_TREE_MAP = Object.fromEntries(SKILL_TREE_NODES.map((n) => [n.id, n]));
 
@@ -169,7 +305,7 @@ export function formatNodeStats(node) {
     return {
       key,
       value,
-      type: value < 0 ? 'debuff' : 'buff',
+      type: key in node.debuffs ? 'debuff' : 'buff',
       text: `${value > 0 ? '+' : ''}${value}${info.unit} ${info.label}`,
     };
   });
@@ -188,7 +324,7 @@ export function isNodeReachable(nodeId, unlockedIds = []) {
 }
 
 export function calculateTreeBonuses(unlockedIds = []) {
-  const flat = Object.fromEntries(Object.keys(TIER_VALUES).map((k) => [k, 0]));
+  const flat = Object.fromEntries([...Object.keys(TIER_VALUES), ...QTE_KEYS].map((k) => [k, 0]));
   const pct = { defensePct: 0, agilityPct: 0, attackPct: 0 };
   for (const id of new Set(unlockedIds)) {
     const node = SKILL_TREE_MAP[id];
@@ -260,6 +396,10 @@ export function applyTreeBonusesToHero(hero, unlockedIds = []) {
     healPctBonus: flat.healPct,
     resourceGainBonus: flat.resourceGain,
     armorPiercingBonus: flat.armorPiercing,
+    qteZoneBonus: flat.qteZoneBonus,
+    comboDmgPct: flat.comboDmgPct,
+    maxComboBonus: flat.maxComboBonus,
+    qteSpeedPenalty: flat.qteSpeedPenalty,
   };
   return hero;
 }
