@@ -2,7 +2,6 @@
 const UI = 'assets/ui/';
 const HERO = 'assets/hero/';
 const SKILLS = 'assets/skills/';
-const VFX = 'assets/vfx/';
 const ENEMIES = 'assets/enemies/';
 const DEATHS = 'assets/deaths/';
 const BIOMES = 'assets/biomes/';
@@ -39,14 +38,7 @@ export const ASSETS = {
     perfurar_escudo: `${UI}Attack_Perfurar.png`,
     perfurar_armadura: `${UI}Skill_Perfurar_Icone.png`,
   },
-  vfx: {
-    vfx_perfurar_hit: `${VFX}skill_perfurar_vfx.png`,
-    vfx_slime_acid: `${VFX}skill_corrosive_acid_vfx.png`,
-    vfx_espectro_drain: `${VFX}skill_soul_slash_vfx.png`,
-    vfx_vault_breaker: `${VFX}vault_breaker_spike_eruption_vfx.png`,
-    vfx_ashen_flare: `${VFX}ashen_skull_flare_vfx.png`,
-    vfx_crimson_volley: `${VFX}burial_cocoon_crimson_thread_volley_vfx.png`,
-  },
+  vfx: {},
   // Idle em assets/enemies/<id>/ e ataque em assets/skills/<id>/ (sem fallback)
   enemies: {
     slime: { idle: makeSeq(`${ENEMIES}slime`), attack: makeSeq(`${SKILLS}slime`) },
@@ -85,14 +77,13 @@ const sheet = (cols, rows, fps) => ({
   cleanWhiteBg: false,
 });
 
-// VFX: 32 frames em grade 8x4; herói e inimigos: 12 PNGs avulsos
+// Herói e inimigos: 12 PNGs avulsos
 const enemyIdle = () => ({
   mode: 'frames', totalFrames: 12, fps: 1, aspect: 1, crossfade: true, cleanWhiteBg: true,
 });
 const enemyAttack = () => ({
   mode: 'frames', totalFrames: 12, fps: 14, aspect: 1, crossfade: false, cleanWhiteBg: true,
 });
-const fxSheet = () => sheet(8, 4, 24);
 
 // Tiras de ícones estáticos (fps 0)
 const strip = (cols) => sheet(cols, 1, 0);
@@ -106,9 +97,6 @@ export const SPRITE_META = {
   icons_descend_chevrons: { ...strip(2), order: ['gold', 'red'] },
   bastardo_idle: { mode: 'frames', totalFrames: 12, fps: 1, aspect: 1, cleanWhiteBg: true, crossfade: true },
   bastard_skill_perfurar: { mode: 'frames', totalFrames: 12, fps: 14, aspect: 1, crossfade: false, cleanWhiteBg: true },
-  vfx_perfurar_hit: fxSheet(),
-  vfx_slime_acid: fxSheet(),
-  vfx_espectro_drain: fxSheet(),
   slime: enemyIdle(),
   slime_attack: enemyAttack(),
   morto_vivo: enemyIdle(),
@@ -119,9 +107,6 @@ export const SPRITE_META = {
   esqueleto_attack: enemyAttack(),
   armadura_viva: enemyIdle(),
   armadura_viva_attack: enemyAttack(),
-  vfx_vault_breaker: fxSheet(),
-  vfx_ashen_flare: fxSheet(),
-  vfx_crimson_volley: fxSheet(),
   gargula_pilar: enemyIdle(),
   gargula_pilar_attack: enemyAttack(),
   turiferario_ruinas: enemyIdle(),

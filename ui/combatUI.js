@@ -392,11 +392,6 @@ function playHitEffects(targetRole, result, skill) {
     vfx.spawnFloatingText(x, y - 40, 'ERROU', 'miss');
     return;
   }
-  if (skill?.vfxKey && ASSETS.vfx?.[skill.vfxKey]) {
-    vfx.playSpriteVfx(skill.vfxKey, x, y, 1, targetRole === 'hero');
-  } else {
-    vfx.playProceduralHit(x, y, skill?.vfxColor);
-  }
   vfx.spawnFloatingText(x, y - 40, result.crit ? `${result.damage}!` : result.damage, result.crit ? 'crit' : 'dmg');
   sprites[targetRole]?.triggerFlash();
   vfx.triggerHitstop(result.crit ? 120 : 75);

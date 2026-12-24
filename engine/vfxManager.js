@@ -49,32 +49,9 @@ export class VfxManager {
     this.hitstop = 0;
   }
 
-  async playSpriteVfx(vfxKey, x, y, scale = 1, flipX = false) {
-    const src = ASSETS.vfx?.[vfxKey];
-    const meta = SPRITE_META[vfxKey];
-    if (!src || !meta) {
-      this.playProceduralHit(x, y);
-      return false;
-    }
-    try {
-      const img = await loadImage(src);
-      if (!img || !(img.naturalWidth || img.width)) throw new Error('imagem vazia');
-      this.sprites.push({
-        img,
-        x,
-        y,
-        scale,
-        flipX,
-        ...resolveGrid(img, meta),
-        fps: meta.fps || 16,
-        time: 0,
-      });
-      return true;
-    } catch (err) {
-      console.warn(`VFX "${vfxKey}" indisponível:`, err);
-      this.playProceduralHit(x, y);
-      return false;
-    }
+  // Desativado: o VFX vem desenhado nos frames de ataque
+  async playSpriteVfx() {
+    return false;
   }
 
   playProceduralHit(x, y, color = '#a82424', style = 'slash') {
