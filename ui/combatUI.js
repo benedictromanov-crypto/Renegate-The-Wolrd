@@ -74,6 +74,7 @@ function template() {
             <span class="hp-track"><span class="hp-fill" data-ref="${role}Fill"></span></span>
             <img class="hp-frame" src="${ASSETS.ui.bar_frame_hollow}" alt="">
             <span class="hp-text" data-ref="${role}Hp"></span>
+            <span data-ref="${role}Dots" style="position:absolute;top:100%;left:0;display:flex;gap:4px;margin-top:2px;white-space:nowrap;font-size:0.75rem"></span>
           </div>`).join('')}
       </div>
     </div>
@@ -133,6 +134,64 @@ function refreshHp() {
     refs[`${role}Hp`].textContent = text;
     refs[`${role}Fill`].style.width = `${Math.min(100, (hp / max) * 100)}%`;
   }
+}
+
+const DOT_ICONS = { bleed: '🩸', blight: '☠' };
+const DOT_COLORS = { bleed: '#8e1020', blight: '#4f6b1e' };
+let doorState = false;
+
+// Pílulas de DoT e moldura da Porta da Morte
+function refreshStatus() {
+  for (const role of ['hero', 'enemy']) {
+    const box = refs[`${role}Dots`];
+    const dots = actors[role]?.dots ?? [];
+    const key = dots.map((d) => `${d.type}:${d.dmgPerTurn}:${d.turns}`).join('|');
+    if (!box || box.dataset.key === key) continue;
+    box.dataset.key = key;
+    box.replaceChildren(...dots.map((d) => {
+      const pill = document.createElement('span');
+      pill.textContent = `${DOT_ICONS[d.type]} ${d.dmgPerTurn}×${d.turns}`;
+      pill.title = `${d.type}: ${d.dmgPerTurn} de dano por ${d.turns} turno(s)`;
+      pill.style.cssText = `padding:0 5px;border-radius:8px;color:#f0e6d8;background:${DOT_COLORS[d.type]}`;
+      return pill;
+    }));
+  }
+  const hero = actors.hero;
+  const door = hero?.deathsDoor === true && stat(hero, 'hp') <= 0;
+  refs.stage.classList.toggle('deaths-door-active', door);
+  if (hero && door !== doorState) {
+    doorState = door;
+    refreshStats(hero);
+  }
+}
+
+let cutInTimer = null;
+
+function hideCutIn() {
+  clearTimeout(cutInTimer);
+  refs.stage?.classList.remove('cutin');
+  refs.stage?.querySelector('.cutin-banner')?.remove();
+}
+
+// variant: 'crit' | 'parry' | 'door'
+function showCutIn(text, variant = 'crit') {
+  if (!root) return;
+  hideCutIn();
+  const banner = document.createElement('div');
+  banner.className = `cutin-banner cutin-banner--${variant}`;
+  banner.textContent = text;
+  refs.stage.append(banner);
+  void refs.stage.offsetWidth; // reinicia a animação
+  refs.stage.classList.add('cutin');
+  cutInTimer = setTimeout(hideCutIn, 600);
+}
+
+function showFloating(role, text) {
+  vfx.spawnFloatingText(POS_X[role], GROUND_Y - BODY_H * 0.9, text, 'crit');
+}
+
+function playSfx(name) {
+  audioManager.play(name);
 }
 
 function refreshStats(hero) {
@@ -286,6 +345,7 @@ function tick(now) {
     vfx.draw(ctx);
   }
   refreshHp();
+  refreshStatus();
   refreshLight();
   rafId = requestAnimationFrame(tick);
 }
@@ -416,7 +476,7 @@ function showCombo(result, count) {
   vfx.triggerShake(refs.stage, miss ? 9 : result === 'perfect' ? 8 : 4, 160);
 }
 
-const hooks = { playAttackAnim, playHitEffects, setActiveActor, onLog, showCombo };
+const hooks = { playAttackAnim, playHitEffects, setActiveActor, onLog, showCombo, showCutIn, showFloating, playSfx };
 
 export const CombatUI = {
   // handlers: { onSkill(skillId), onMenu() }
@@ -458,6 +518,8 @@ export const CombatUI = {
     refs.stage.style.transform = '';
     refs.log.replaceChildren();
     hideCombo();
+    hideCutIn();
+    doorState = false;
     activeRole = null;
     acting = false;
     panel = null;
@@ -529,6 +591,7 @@ export const CombatUI = {
   onLeave() {
     active = false;
     hideCombo();
+    hideCutIn();
     window.removeEventListener('keydown', onKey);
     for (const [target, type] of DISPLAY_EVENTS) target.removeEventListener(type, onDisplayChange);
     stopLoop();
@@ -540,6 +603,8 @@ export const CombatUI = {
     vfx.spawnFloatingText(STAGE_W / 2, STAGE_H * 0.35, text, 'crit');
     onLog(text, 'crit');
   },
+
+  showCutIn,
 
   getCombatHooks() {
     return hooks;

@@ -75,12 +75,15 @@ function getEffectiveStats(entity) {
       if (Number.isFinite(value)) stats[key] = (stats[key] ?? 0) + value;
     }
   }
+  const atDoor = Boolean(entity?.deathsDoor) && (entity.hp ?? 0) <= 0;
+  if (atDoor) stats.dodge -= GAME_CONFIG.deathsDoor.dodgePenalty;
   for (const [key, [min, max]] of Object.entries(LIMITS)) stats[key] = Math.min(max, Math.max(min, stats[key]));
 
   stats.maxHp = Math.max(MIN_MAX_HP, entity?.maxHp ?? stats.maxHp ?? MIN_MAX_HP);
   const range = entity?.dmgRange ?? stats.dmgRange;
   if (range) {
-    const mult = 1 + (mods.dmgPct ?? 0) / 100;
+    const door = atDoor ? 1 - GAME_CONFIG.deathsDoor.dmgPenaltyPct / 100 : 1;
+    const mult = (1 + (mods.dmgPct ?? 0) / 100) * door;
     stats.dmgRange = range.map((v) => Math.max(1, Math.round((v + (mods.dmg ?? 0)) * mult)));
   }
   return stats;
@@ -106,7 +109,59 @@ function clearCombatEffects(entity) {
   notify(entity);
 }
 
+const DOT_STACK_CAP = 3;
+
+// Mesmo tipo: acumula o dano (teto de 3 aplicações) e renova a duração
+function applyDoT(entity, { type, dmgPerTurn, turns } = {}) {
+  if (!entity || !['bleed', 'blight'].includes(type) || !(dmgPerTurn > 0) || !(turns > 0)) return null;
+  entity.dots ??= [];
+  let dot = entity.dots.find((d) => d.type === type);
+  if (dot) {
+    dot.dmgPerTurn = Math.min(dmgPerTurn * DOT_STACK_CAP, dot.dmgPerTurn + dmgPerTurn);
+    dot.turns = Math.max(dot.turns, turns);
+  } else {
+    dot = { type, dmgPerTurn, turns };
+    entity.dots.push(dot);
+  }
+  notify(entity);
+  return dot;
+}
+
+// Consome um turno de cada DoT; quem chama aplica o dano
+function processTurnStartDoTs(entity) {
+  const entries = (entity?.dots ?? []).map((d) => ({ type: d.type, dmg: d.dmgPerTurn }));
+  const totalDmg = entries.reduce((sum, e) => sum + e.dmg, 0);
+  if (entries.length) {
+    for (const dot of entity.dots) dot.turns -= 1;
+    entity.dots = entity.dots.filter((d) => d.turns > 0);
+    notify(entity);
+  }
+  return { totalDmg, entries };
+}
+
+function detonateAllDoTs(entity) {
+  const total = (entity?.dots ?? []).reduce((sum, d) => sum + d.dmgPerTurn * d.turns, 0);
+  if (entity) {
+    entity.dots = [];
+    notify(entity);
+  }
+  return total;
+}
+
+// Qualquer cura (HP acima de 0) tira o herói da Porta da Morte
+function syncDeathsDoor(hero) {
+  if (hero?.deathsDoor && (hero.hp ?? 0) > 0) {
+    hero.deathsDoor = false;
+    notify(hero);
+  }
+  return Boolean(hero?.deathsDoor);
+}
+
 export const statusManager = {
+  applyDoT,
+  processTurnStartDoTs,
+  detonateAllDoTs,
+  syncDeathsDoor,
   addResource,
   spendResource,
   applyBuff,

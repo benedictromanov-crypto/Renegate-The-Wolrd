@@ -72,7 +72,14 @@ export class CombatEngine {
       kills: gameState.combat?.kills ?? 0,
       critsLanded: 0,
       dodges: 0,
+      parryStreak: 0,
+      heroDied: false,
     };
+    if (this.hero) {
+      this.hero.dots = [];
+      statusManager.syncDeathsDoor(this.hero);
+    }
+    if (enemyInstance) enemyInstance.dots = [];
 
     this._emit('combat:start', { enemy: enemyInstance, initiative: gameState.combat.initiative });
     this._startRound();
@@ -91,9 +98,15 @@ export class CombatEngine {
     if (!combat?.active) return;
     const role = combat.order[combat.turnIndex];
     combat.turn = role;
-    this.processTurnStartDoTs(role);
     this._hook('setActiveActor', role);
     this._emit('turn:start', { role, round: combat.round });
+    this.processTurnStartDoTs(role);
+    if (stat(combat.enemy, 'hp') <= 0 || this._heroFallen()) {
+      this._hook('setActiveActor', null);
+      if (stat(combat.enemy, 'hp') <= 0) this._victory();
+      else this._heroDown(combat.enemy);
+      return;
+    }
 
     if (role === 'enemy') {
       this.enemyTimer = setTimeout(() => {
@@ -150,10 +163,15 @@ export class CombatEngine {
     const attacker = attackerRole === 'hero' ? this.hero : combat.enemy;
     const target = targetRole === 'hero' ? this.hero : combat.enemy;
 
-    const strike = (strikeSkill, opts) => this._animate(attackerRole, strikeSkill, () => {
-      if (this.combat !== combat) return null;
-      return this._resolveStrike(attackerRole, targetRole, attacker, target, strikeSkill, opts);
-    });
+    const strike = async (strikeSkill, opts) => {
+      // o aparo vem antes da animação, para cada golpe inimigo
+      const parry = attackerRole === 'enemy' ? await this._runParry(combat) : null;
+      if (this.combat !== combat || !combat.active) return null;
+      return this._animate(attackerRole, strikeSkill, () => {
+        if (this.combat !== combat) return null;
+        return this._resolveStrike(attackerRole, targetRole, attacker, target, strikeSkill, { ...opts, parry });
+      });
+    };
 
     // "EXPOSTO!" vale só para o próximo ataque do inimigo
     const exposed = attackerRole === 'enemy' && combat.exposed;
@@ -167,12 +185,15 @@ export class CombatEngine {
     if (attackerRole === 'hero') await this._runCombo(combat, skill, strike);
     else await this._runFrenzy(combat, skill, strike);
     if (this.combat !== combat) return null;
+    if (attackerRole === 'hero' && (skill.id === 'made_in_heaven' || skill.ultimate === 'made_in_heaven')) {
+      this._detonate(combat);
+    }
 
     this._hook('setActiveActor', null);
     this.busy = false;
 
     if (stat(combat.enemy, 'hp') <= 0) this._victory();
-    else if (stat(this.hero, 'hp') <= 0) this._heroDown(combat.enemy);
+    else if (this._heroFallen()) this._heroDown(combat.enemy);
     else this._advanceTurn();
 
     return result;
@@ -187,7 +208,7 @@ export class CombatEngine {
     const extras = hero.treeExtras ?? {};
     const max = GAME_CONFIG.qte.maxComboHits + (extras.maxComboBonus || 0);
     const alive = () => this.combat === combat && combat.active
-      && stat(combat.enemy, 'hp') > 0 && stat(hero, 'hp') > 0;
+      && stat(combat.enemy, 'hp') > 0 && !this._heroFallen();
     let comboCount = 0;
 
     while (comboCount < max && alive()) {
@@ -222,7 +243,7 @@ export class CombatEngine {
     const d = GAME_CONFIG.difficulty;
     const abs = Math.abs(combat.enemy?.floor ?? gameState.tower?.currentFloor ?? 1);
     if (abs < d.enemyDoubleStrikeFloor) return;
-    if (stat(combat.enemy, 'hp') <= 0 || stat(this.hero, 'hp') <= 0) return;
+    if (stat(combat.enemy, 'hp') <= 0 || this._heroFallen()) return;
     const base = abs >= d.enemyDoubleStrikeDeepFloor ? d.enemyDoubleStrikeDeepChance : d.enemyDoubleStrikeChance;
     const chance = Math.min(DOUBLE_STRIKE_CAP, base + (abs - d.enemyDoubleStrikeFloor) * DOUBLE_STRIKE_PER_FLOOR);
     if (Math.random() >= chance) return;
@@ -275,7 +296,8 @@ export class CombatEngine {
     });
   }
 
-  _resolveStrike(attackerRole, targetRole, attacker, target, skill, { dmgScale = 1, critBonus = 0 } = {}) {
+  _resolveStrike(attackerRole, targetRole, attacker, target, skill, { dmgScale = 1, critBonus = 0, parry = null } = {}) {
+    statusManager.syncDeathsDoor(this.hero);
     const heroAttacks = attackerRole === 'hero';
     const tier = getLightTier();
     // leitura com relíquias; o HP continua sendo escrito no objeto real
@@ -304,11 +326,10 @@ export class CombatEngine {
       result.crit = Math.random() * 100 < critChance;
       const critMult = attackerRole === 'enemy' ? cfg('enemyCritMultiplier', 1.75) : cfg('critMultiplier', 1.5);
       const raw = result.crit ? max * mult * critMult : randInt(min, max) * mult;
-      result.damage = Math.max(1, Math.round(raw));
+      result.damage = Math.max(1, Math.round(raw * (parry?.dmgMult ?? 1)));
 
-      const hp = Math.max(0, stat(target, 'hp') - result.damage);
-      if (target.hp === undefined && target.stats) target.stats.hp = hp;
-      else target.hp = hp;
+      if (heroAttacks) this._setHp(target, stat(target, 'hp') - result.damage);
+      else this._damageHero(result.damage, { blockDeathblow: parry?.result === 'perfect' });
 
       this.applyStatusEffects(attacker, target, skill, result);
     }
@@ -329,7 +350,95 @@ export class CombatEngine {
     this._hook('onLog', msg, type);
     this._emit('hit:resolved', { attackerRole, targetRole, result, skill });
     this._emit('combat:log', { msg, type });
+    if (result.crit) this._hook('showCutIn', heroAttacks ? 'CRÍTICO!' : 'GOLPE DEVASTADOR!', 'crit');
+    if (parry?.counter) this._counterStrike(attacker);
     return result;
+  }
+
+  async _runParry(combat) {
+    const hero = this.hero;
+    if (!GAME_CONFIG.qte?.enabled || !GAME_CONFIG.qte.parryEnabled || this._heroFallen()) return null;
+    const enemy = statusManager.getEffectiveStats(combat.enemy);
+    const step = await qteManager.runParryStep(combat.parryStreak, {
+      zoneBonusPct: hero.treeExtras?.qteZoneBonus || 0,
+      speedPenaltyPct: hero.treeExtras?.qteSpeedPenalty || 0,
+      enemySpd: enemy.spd,
+    });
+    if (this.combat !== combat) return null;
+
+    if (step.result === 'miss') {
+      combat.parryStreak = 0;
+      return step;
+    }
+    combat.parryStreak += 1;
+    if (step.resourceGain) statusManager.addResource(hero, step.resourceGain);
+    if (step.result === 'perfect') {
+      this._hook('playSfx', 'parryClang');
+      this._hook('showCutIn', 'APARO PERFEITO!', 'parry');
+    } else {
+      this._hook('showFloating', 'hero', 'APAROU!');
+    }
+    return step;
+  }
+
+  // Contra-golpe do aparo perfeito: fração do dano do herói, sem animação
+  _counterStrike(enemy) {
+    if (stat(enemy, 'hp') <= 0 || this._heroFallen()) return;
+    const stats = statusManager.getEffectiveStats(this.hero);
+    const [min, max] = damageRange({ ...this.hero, dmg: stats.dmgRange });
+    const prot = clamp(0, 85, stat(enemy, 'prot'));
+    const damage = Math.max(1, Math.round(
+      randInt(min, max) * GAME_CONFIG.qte.parryCounterDmgMult * (1 - prot / 100),
+    ));
+    this._setHp(enemy, stat(enemy, 'hp') - damage);
+    this._hook('playHitEffects', 'enemy', { hit: true, crit: false, damage });
+    this._log(`CONTRA-GOLPE! ${damage} de dano!`, 'hit');
+  }
+
+  _setHp(actor, value) {
+    const hp = Math.max(0, value);
+    if (actor.hp === undefined && actor.stats) actor.stats.hp = hp;
+    else actor.hp = hp;
+  }
+
+  // Na Porta da Morte o HP fica em 0; só a queda definitiva conta
+  _heroFallen() {
+    if (this.combat?.heroDied) return true;
+    return stat(this.hero, 'hp') <= 0 && !this.hero?.deathsDoor;
+  }
+
+  _damageHero(amount, { blockDeathblow = false } = {}) {
+    const hero = this.hero;
+    if (!(amount > 0) || this.combat.heroDied) return;
+    const door = GAME_CONFIG.deathsDoor;
+    if (statusManager.syncDeathsDoor(hero)) {
+      if (blockDeathblow) return;
+      if (Math.random() < (hero.deathblowResist ?? door.resistBase)) {
+        hero.deathblowResist = Math.max(0, (hero.deathblowResist ?? door.resistBase) - door.resistDecayPerSurvive);
+        this._hook('showCutIn', 'RESISTIU!', 'door');
+        this._log('RESISTIU!', 'crit');
+      } else {
+        this.combat.heroDied = true;
+      }
+      return;
+    }
+    this._setHp(hero, stat(hero, 'hp') - amount);
+    if (stat(hero, 'hp') <= 0 && GAME_CONFIG.features?.enableDeathsDoor) {
+      hero.deathsDoor = true;
+      hero.deathblowResist = door.resistBase;
+      this._hook('playSfx', 'heartbeat');
+      this._hook('showCutIn', 'PORTAL DA MORTE!', 'door');
+      this._log('PORTAL DA MORTE!', 'crit');
+    }
+  }
+
+  _detonate(combat) {
+    const damage = statusManager.detonateAllDoTs(combat.enemy);
+    if (!(damage > 0)) return;
+    this._setHp(combat.enemy, stat(combat.enemy, 'hp') - damage);
+    const msg = `TEMPO ACELERADO: +${damage} DANO!`;
+    this._hook('showFloating', 'enemy', msg);
+    this._log(msg, 'crit');
   }
 
   _victory() {
@@ -346,9 +455,6 @@ export class CombatEngine {
   _heroDown(killer) {
     const combat = this.combat;
     this._emit('hero:zeroHp', { hero: this.hero, killer });
-    // Porta da Morte só segura a morte se o hook existir e devolver true (evita softlock a 0 HP)
-    if (GAME_CONFIG.features?.enableDeathsDoor && this.hooks.resolveDeathsDoor?.(killer) === true) return;
-
     combat.active = false;
     combat.turn = null;
     const floor = gameState.floor ?? gameState.run?.floor ?? 1;
@@ -367,9 +473,24 @@ export class CombatEngine {
     });
   }
 
-  applyStatusEffects() {}
+  applyStatusEffects(attacker, target, skill) {
+    for (const type of ['bleed', 'blight']) {
+      const dot = skill[type];
+      if (!dot || Math.random() >= (dot.chance ?? 1)) continue;
+      statusManager.applyDoT(target, { type, dmgPerTurn: dot.dmgPerTurn, turns: dot.turns });
+    }
+  }
 
-  processTurnStartDoTs() {}
+  processTurnStartDoTs(role) {
+    const actor = role === 'hero' ? this.hero : this.combat?.enemy;
+    if (role === 'hero') statusManager.syncDeathsDoor(actor);
+    const { totalDmg } = statusManager.processTurnStartDoTs(actor);
+    if (!(totalDmg > 0)) return;
+    this._log(`${actor.name ?? 'Alvo'} sofre ${totalDmg} de dano contínuo.`, 'hit');
+    this._hook('showFloating', role, `-${totalDmg}`);
+    if (role === 'hero') this._damageHero(totalDmg);
+    else this._setHp(actor, stat(actor, 'hp') - totalDmg);
+  }
 
   _hook(name, ...args) {
     try {
