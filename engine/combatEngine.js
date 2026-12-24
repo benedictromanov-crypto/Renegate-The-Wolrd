@@ -3,7 +3,7 @@ import { SKILLS } from '../data/skills.js';
 import { DEATH_QUOTES, pickRandomQuote } from '../data/quotes.js';
 import { eventBus } from './eventBus.js';
 import { gameState } from './gameState.js';
-import { getLightTier, resolveMods, enemyStress, addStress, insaneLine } from './lightStress.js';
+import { getLightTier } from './lightStress.js';
 
 const TOTAL_FRAMES = 32;
 const FPS = 24;
@@ -88,8 +88,6 @@ export class CombatEngine {
     this.processTurnStartDoTs(role);
     this._hook('setActiveActor', role);
     this._emit('turn:start', { role, round: combat.round });
-    const line = role === 'hero' ? insaneLine(this.hero) : null;
-    if (line) this._hook('onLog', line, 'miss');
 
     if (role === 'enemy') {
       this.enemyTimer = setTimeout(() => {
@@ -207,21 +205,20 @@ export class CombatEngine {
   _resolveStrike(attackerRole, targetRole, attacker, target, skill) {
     const heroAttacks = attackerRole === 'hero';
     const tier = getLightTier();
-    const mods = resolveMods(this.hero);
-    const acc = stat(attacker, 'acc') + (heroAttacks ? mods.acc ?? 0 : tier.enemyAcc);
+    const acc = stat(attacker, 'acc') + (heroAttacks ? 0 : tier.enemyAcc);
     const dodge = heroAttacks
       ? stat(target, 'dodge')
-      : Math.min(80, stat(target, 'dodge') + tier.heroDodge + (mods.dodge ?? 0));
+      : Math.min(80, stat(target, 'dodge') + tier.heroDodge);
     const hitChance = clamp(5, 95, (skill.accBase ?? 85) + acc - dodge);
     const result = { hit: Math.random() * 100 < hitChance, crit: false, damage: 0, hitChance, skillId: skill.id };
 
     if (result.hit) {
       const [min, max] = damageRange(attacker);
-      const prot = heroAttacks ? stat(target, 'prot') : clamp(0, 85, stat(target, 'prot') + (mods.prot ?? 0));
+      const prot = heroAttacks ? stat(target, 'prot') : clamp(0, 85, stat(target, 'prot'));
       const effectiveProt = prot * (1 - (skill.armorPiercing || 0));
-      const power = heroAttacks ? 1 + (mods.dmgPct ?? 0) : (1 + tier.enemyDmg) * (1 + (mods.takenPct ?? 0));
+      const power = heroAttacks ? 1 : 1 + tier.enemyDmg;
       const mult = (1 + (skill.dmgMod || 0)) * (1 - effectiveProt / 100) * power;
-      const heroCrit = heroAttacks ? tier.heroCrit + (mods.crit ?? 0) : 0;
+      const heroCrit = heroAttacks ? tier.heroCrit : 0;
       const critChance = clamp(0, 95, stat(attacker, 'crit') + (skill.critBonus || 0) + heroCrit);
       result.crit = Math.random() * 100 < critChance;
       const critMult = attackerRole === 'enemy' ? cfg('enemyCritMultiplier', 1.75) : cfg('critMultiplier', 1.5);
@@ -251,22 +248,7 @@ export class CombatEngine {
     this._hook('onLog', msg, type);
     this._emit('hit:resolved', { attackerRole, targetRole, result, skill });
     this._emit('combat:log', { msg, type });
-    this._applyStress(heroAttacks, result);
     return result;
-  }
-
-  _applyStress(heroAttacks, result) {
-    if (!result.hit) return;
-    let amount = 0;
-    if (!heroAttacks) amount = enemyStress(this.combat.enemy, result.crit);
-    else if (result.crit) amount = -GAME_CONFIG.stress.critHeal;
-    // herói abatido não passa pelo teste de resolução
-    if (stat(this.hero, 'hp') <= 0) return;
-    const state = addStress(this.hero, amount);
-    if (!state) return;
-    const label = state.type === 'virtue' ? 'VIRTUDE' : 'AFLIÇÃO';
-    this._hook('onLog', `${label}: ${this.hero.name} está ${state.name}!`, 'crit');
-    this._hook('onResolve', state);
   }
 
   _victory() {

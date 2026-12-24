@@ -32,7 +32,6 @@ export function createHeroInstance(heroId, customName) {
     name: customName?.trim() || hero.name,
     equipment: { weapon: null, armor: null, ring: null },
     statusEffects: [],
-    stress: 0,
     deathsDoor: false,
   };
 }

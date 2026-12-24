@@ -45,6 +45,6 @@ Também abre com `Ctrl+Shift+D` ou com 5 toques rápidos no título **ABYSSAL TO
 
 - **Novo herói:** adicione em `data/heroes.js`, com as habilidades em `data/skills.js` e os sprites no manifesto. A tela de seleção e `main.js` (debug) ainda apontam para o Guerreiro Bastardo.
 - **Novo inimigo:** assets no manifesto, skill em `data/skills.js`, frases em `data/quotes.js`, entrada em `data/enemies.js` e peso em `data/biomes.js`.
-- **Mecânicas:** `config/gameConfig.js` reserva as flags de Death's Door, estresse e luz. `CombatEngine.applyStatusEffects` e `processTurnStartDoTs` são os ganchos de efeitos.
+- **Mecânicas:** `config/gameConfig.js` reserva as flags de Death's Door e luz. `CombatEngine.applyStatusEffects` e `processTurnStartDoTs` são os ganchos de efeitos.
 - **Conteúdo:** cutscenes, áudio gravado e árvore de habilidades vão nas pastas reservadas.
 - **Pendência conhecida:** a tela de morte sorteia frases genéricas; as frases por inimigo aparecem apenas no Códice.

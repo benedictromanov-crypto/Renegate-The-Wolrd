@@ -47,12 +47,11 @@ export const GAME_CONFIG = {
   // Ganchos da v2
   features: {
     enableDeathsDoor: false,
-    enableStress: true,
+    enableStress: false,
     enableLightMechanics: true,
   },
 
   torch: { startLight: 100, drainPerEnemy: 7, maxCharges: 3, restoreAmount: 35 },
-  stress: { max: 100, critHeal: 12, virtueChance: 0.25 },
 
   imageFixes: {
     autoCleanWhiteBg: true,

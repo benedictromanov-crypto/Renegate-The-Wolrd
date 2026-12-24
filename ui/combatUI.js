@@ -8,7 +8,7 @@ import { SpriteInstance, TorchAnimator } from '../engine/spriteAnimator.js';
 import { VfxManager } from '../engine/vfxManager.js';
 import { getBiomePanelCanvas } from '../engine/biomeSlicer.js';
 import { audioManager } from '../engine/audioManager.js';
-import { getLight, getCharges, getLightTier, useTorch, resolveMods } from '../engine/lightStress.js';
+import { getLight, getCharges, getLightTier, useTorch } from '../engine/lightStress.js';
 
 // Coordenadas lógicas do palco (4:3); o canvas é escalado para o tamanho exibido
 const STAGE_W = 600;
@@ -35,17 +35,6 @@ let acting = false;
 let token = 0; // descarta cargas de encontros antigos
 
 const stat = (actor, key) => actor?.[key] ?? actor?.stats?.[key] ?? 0;
-
-function stressHud() {
-  return `
-    <div style="position:absolute;left:8%;right:8%;bottom:100%;margin-bottom:2px;pointer-events:none;font-size:11px;line-height:1.3;text-align:center">
-      <div style="height:5px;background:#17121c;border:1px solid #4a3f55">
-        <div data-ref="stressFill" style="height:100%;width:0;background:linear-gradient(90deg,#5b5366,#8a5fa8)"></div>
-      </div>
-      <span data-ref="stressText" style="color:#c4b5d0;text-shadow:0 1px 2px #000"></span>
-      <strong data-ref="resolveBadge" hidden style="margin-left:4px;padding:0 4px;border:1px solid;background:#120c10"></strong>
-    </div>`;
-}
 
 function template() {
   const locked = `
@@ -84,7 +73,6 @@ function template() {
             <span class="hp-track"><span class="hp-fill" data-ref="${role}Fill"></span></span>
             <img class="hp-frame" src="${ASSETS.ui.bar_frame_hollow}" alt="">
             <span class="hp-text" data-ref="${role}Hp"></span>
-            ${role === 'hero' ? stressHud() : ''}
           </div>`).join('')}
       </div>
     </div>
@@ -148,16 +136,14 @@ function refreshHp() {
 function refreshStats(hero) {
   const range = hero.dmgRange ?? hero.stats?.dmgRange;
   const tier = getLightTier();
-  const mods = resolveMods(hero);
   const rows = [
     ['DMG', range ? range.join('–') : stat(hero, 'dmg')],
-    ['ACC', stat(hero, 'acc') + (mods.acc ?? 0)],
-    ['CRIT', stat(hero, 'crit') + tier.heroCrit + (mods.crit ?? 0)],
-    ['DODGE', Math.min(80, stat(hero, 'dodge') + tier.heroDodge + (mods.dodge ?? 0))],
-    ['PROT', Math.min(85, Math.max(0, stat(hero, 'prot') + (mods.prot ?? 0)))],
+    ['ACC', stat(hero, 'acc')],
+    ['CRIT', stat(hero, 'crit') + tier.heroCrit],
+    ['DODGE', Math.min(80, stat(hero, 'dodge') + tier.heroDodge)],
+    ['PROT', Math.min(85, Math.max(0, stat(hero, 'prot')))],
     ['SPD', stat(hero, 'spd')],
   ];
-  if (mods.dmgPct) rows[0][1] = `${rows[0][1]} (${mods.dmgPct > 0 ? '+' : ''}${Math.round(mods.dmgPct * 100)}%)`;
   refs.stats.replaceChildren(...rows.map(([label, value]) => {
     const li = document.createElement('li');
     li.textContent = `${label} ${value}`;
@@ -167,14 +153,13 @@ function refreshStats(hero) {
 
 let lightKey = '';
 
-// Só toca no DOM quando luz, cargas, estresse ou resolução mudam
-function refreshLightStress() {
+// Só toca no DOM quando luz ou cargas mudam
+function refreshLight() {
   const hero = actors.hero;
   if (!hero) return;
   const light = getLight();
   const charges = getCharges();
-  const state = hero.resolveState;
-  const key = `${light}|${charges}|${hero.stress ?? 0}|${state?.name ?? ''}`;
+  const key = `${light}|${charges}`;
   if (key === lightKey) return;
   lightKey = key;
 
@@ -184,14 +169,6 @@ function refreshLightStress() {
   refs.torchBtn.setAttribute('aria-label', refs.torchBtn.title);
   refs.torchBtn.disabled = charges <= 0 || light >= 100;
   refs.darkness.style.opacity = String(tier.dark);
-
-  refs.stressFill.style.width = `${hero.stress ?? 0}%`;
-  refs.stressText.textContent = `Estresse ${hero.stress ?? 0}/100`;
-  refs.resolveBadge.hidden = !state;
-  if (state) {
-    refs.resolveBadge.textContent = state.name;
-    refs.resolveBadge.style.color = state.type === 'virtue' ? '#f0d27a' : '#e0695c';
-  }
   refreshStats(hero);
 }
 
@@ -199,41 +176,7 @@ function onTorch() {
   if (!active || !useTorch()) return;
   audioManager.unlock();
   onLog(`A tocha reacende: luz ${getLight()}.`);
-  refreshLightStress();
-}
-
-let bannerTimer = null;
-
-function clearBanner() {
-  clearTimeout(bannerTimer);
-  root?.querySelector('.resolve-banner')?.remove();
-}
-
-function onResolve(state) {
-  if (!root) return;
-  clearBanner();
-  const virtue = state.type === 'virtue';
-  const color = virtue ? '#f0d27a' : '#d3453a';
-  const banner = document.createElement('div');
-  banner.className = 'resolve-banner';
-  banner.setAttribute('role', 'alert');
-  banner.style.cssText = 'position:fixed;left:0;right:0;top:32%;z-index:50;padding:18px 12px;text-align:center;'
-    + 'pointer-events:none;font-family:Georgia,serif;background:linear-gradient(90deg,transparent,#000 20%,#000 80%,transparent);'
-    + `border-block:2px solid ${color};color:${color}`;
-  const lines = [
-    ['A SUA DETERMINAÇÃO É TESTADA...', 'font-size:14px;letter-spacing:4px;color:#c9bfae'],
-    [`${virtue ? 'VIRTUDE' : 'AFLIÇÃO'}: ${state.name.toUpperCase()}`, 'font-size:clamp(24px,6vw,44px);font-weight:bold;letter-spacing:3px'],
-    [`"${state.quote}"`, 'font-size:16px;font-style:italic;color:#e4d8c3'],
-  ];
-  for (const [text, style] of lines) {
-    const p = document.createElement('div');
-    p.style.cssText = style;
-    p.textContent = text;
-    banner.append(p);
-  }
-  root.append(banner);
-  banner.animate?.([{ opacity: 0, transform: 'scale(1.3)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 350 });
-  bannerTimer = setTimeout(() => banner.remove(), 2800);
+  refreshLight();
 }
 
 function useSkill() {
@@ -308,7 +251,7 @@ function tick(now) {
     vfx.draw(ctx);
   }
   refreshHp();
-  refreshLightStress();
+  refreshLight();
   rafId = requestAnimationFrame(tick);
 }
 
@@ -413,7 +356,7 @@ function onLog(message, type = 'info') {
   while (refs.log.children.length > LOG_LINES) refs.log.firstElementChild.remove();
 }
 
-const hooks = { playAttackAnim, playHitEffects, setActiveActor, onLog, onResolve };
+const hooks = { playAttackAnim, playHitEffects, setActiveActor, onLog };
 
 export const CombatUI = {
   // handlers: { onSkill(skillId), onMenu() }
@@ -469,11 +412,10 @@ export const CombatUI = {
     refs.enemyHp.textContent = '';
     refs.portrait.src = hero.sprites.portrait;
     refs.portrait.alt = `Retrato: ${hero.name}`;
-    clearBanner();
     lightKey = '';
     refreshStats(hero);
     refreshHp();
-    refreshLightStress();
+    refreshLight();
     refreshControls();
 
     // Sprites sempre do template: saves antigos guardam o caminho da folha velha
@@ -519,7 +461,6 @@ export const CombatUI = {
     window.removeEventListener('keydown', onKey);
     for (const [target, type] of DISPLAY_EVENTS) target.removeEventListener(type, onDisplayChange);
     stopLoop();
-    clearBanner();
     torch?.stop();
     if (refs.stage) refs.stage.style.transform = '';
   },

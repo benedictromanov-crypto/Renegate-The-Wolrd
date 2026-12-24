@@ -6,7 +6,7 @@ import { gameState, createHeroInstance, recordDeath, setScreen } from './engine/
 import { TowerManager } from './engine/towerManager.js';
 import { CombatEngine } from './engine/combatEngine.js';
 import { audioManager } from './engine/audioManager.js';
-import { initStress, resetTorch, drainTorch, rewardTorchCharge, scaleTreePoints } from './engine/lightStress.js';
+import { resetTorch, drainTorch, rewardTorchCharge, scaleTreePoints } from './engine/lightStress.js';
 import { screenManager } from './ui/screenManager.js';
 import { HeroSelectUI } from './ui/heroSelectUI.js';
 import { CodexUI } from './ui/codexUI.js';
@@ -43,7 +43,6 @@ function normalizeHero(hero) {
   hero.hp ??= stats.hp;
   hero.dmgRange ??= [...stats.dmgRange];
   hero.dmg = hero.dmgRange; // mesma referência: a bênção de marco altera os dois
-  initStress(hero);
 }
 
 function abortCombat() {
