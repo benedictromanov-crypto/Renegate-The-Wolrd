@@ -14,7 +14,7 @@ Para rodar localmente, use um servidor HTTP (os módulos ES não funcionam via `
 
 ## APK Android
 
-O app Android inclui os arquivos do jogo no APK e funciona sem conexão com a internet; apenas a fonte opcional do Google Fonts usa rede. Para gerar o APK, abra **Actions → Build Android APK → Run workflow** no GitHub. Baixe o artefato `abyssal-tower-android` na execução concluída e instale `app-debug.apk` no Android. O APK de debug não é assinado para distribuição na Play Store.
+O app Android inclui os arquivos do jogo no APK e funciona sem conexão com a internet; apenas a fonte opcional do Google Fonts usa rede. Para gerar o APK, abra **Actions → Build Android APK → Run workflow** no GitHub. Baixe o artefato `abyssal-tower-android` na execução concluída e instale `app-debug.apk` no Android. Ele usa a chave de debug e não é adequado para publicação na Play Store.
 
 ## Modo debug
 
