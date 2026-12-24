@@ -236,3 +236,53 @@
 @media (prefers-reduced-motion: reduce) {
   #screen-death .death-art { animation: none; }
 }
+
+/* ---------- Relíquias ---------- */
+
+.relic-card--common, .relic-tip--common, .equip-slot.is-common { --rarity: #9a743b; }
+.relic-card--cursed, .relic-tip--cursed, .equip-slot.is-cursed { --rarity: #a3182a; }
+.relic-card--boss, .relic-tip--boss, .equip-slot.is-boss { --rarity: #8a4fbf; }
+
+.relic-card {
+  width: min(320px, 100%);
+  padding: 14px;
+  border: 2px solid var(--rarity);
+  border-radius: 4px;
+  background: linear-gradient(#171012, #070505);
+  box-shadow: 0 0 18px var(--rarity), inset 0 0 24px #000;
+}
+
+.relic-card--boss { outline: 1px solid #d4a653; outline-offset: 3px; }
+.relic-card p, .relic-card h3 { margin: 4px 0; }
+.relic-card__kind, .relic-card__current { font-size: 0.8rem; opacity: 0.75; }
+.relic-card__name { color: #d4a653; }
+.relic-card ul { margin: 6px 0; padding: 0; list-style: none; }
+.relic-buffs { color: #7fbf6a; }
+.relic-curses { color: #e0453f; }
+.relic-card__actions { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
+.descent .descent__go:disabled { opacity: 0.4; cursor: default; }
+
+button.equip-slot { padding: 0; border: 0; background-color: transparent; cursor: pointer; }
+
+.equip-slot.is-equipped {
+  filter: none;
+  outline: 2px solid var(--rarity);
+  box-shadow: 0 0 8px var(--rarity);
+}
+
+.relic-tip {
+  --rarity: #5a5048;
+  position: fixed;
+  right: 8px;
+  bottom: 70px;
+  z-index: 30;
+  width: min(240px, 90vw);
+  padding: 10px;
+  border: 1px solid var(--rarity);
+  background: #0b0908f5;
+  color: #e4d8c3;
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.relic-tip[hidden] { display: none; }

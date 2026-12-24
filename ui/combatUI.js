@@ -8,6 +8,7 @@ import { SpriteInstance, TorchAnimator } from '../engine/spriteAnimator.js';
 import { VfxManager } from '../engine/vfxManager.js';
 import { getBiomePanelCanvas } from '../engine/biomeSlicer.js';
 import { audioManager } from '../engine/audioManager.js';
+import { statusManager } from '../engine/statusManager.js';
 import { getLight, getCharges, getLightTier, useTorch } from '../engine/lightStress.js';
 
 // Coordenadas lógicas do palco (4:3); o canvas é escalado para o tamanho exibido
@@ -42,7 +43,7 @@ function template() {
       <span aria-hidden="true">🔒</span><small>v2</small>
     </span>`.repeat(3);
   const equips = SPRITE_META.icons_equip_slots.order
-    .map((id) => `<span class="equip-slot equip-slot--${id}" title="Equipamento disponível na v2"><small>v2</small></span>`)
+    .map((id) => `<button type="button" class="equip-slot equip-slot--${id}" data-slot="${id}"></button>`)
     .join('');
 
   return `
@@ -102,6 +103,7 @@ function template() {
       <section class="dock-side">
         <ul class="combat-log" data-ref="log" aria-live="polite"></ul>
         <div class="dock-equips">${equips}</div>
+        <div class="relic-tip" data-ref="relicTip" role="tooltip" hidden></div>
       </section>
     </footer>
   `;
@@ -134,21 +136,54 @@ function refreshHp() {
 }
 
 function refreshStats(hero) {
-  const range = hero.dmgRange ?? hero.stats?.dmgRange;
+  const stats = statusManager.getEffectiveStats(hero);
+  const range = stats.dmgRange;
   const tier = getLightTier();
   const rows = [
     ['DMG', range ? range.join('–') : stat(hero, 'dmg')],
-    ['ACC', stat(hero, 'acc')],
-    ['CRIT', stat(hero, 'crit') + tier.heroCrit],
-    ['DODGE', Math.min(80, stat(hero, 'dodge') + tier.heroDodge)],
-    ['PROT', Math.min(85, Math.max(0, stat(hero, 'prot')))],
-    ['SPD', stat(hero, 'spd')],
+    ['ACC', stats.acc],
+    ['CRIT', Math.min(95, stats.crit + tier.heroCrit)],
+    ['DODGE', Math.min(80, stats.dodge + tier.heroDodge)],
+    ['PROT', stats.prot],
+    ['SPD', stats.spd],
   ];
   refs.stats.replaceChildren(...rows.map(([label, value]) => {
     const li = document.createElement('li');
     li.textContent = `${label} ${value}`;
     return li;
   }));
+}
+
+const SLOT_NAMES = { weapon: 'Arma', armor: 'Armadura', ring: 'Anel' };
+
+function hideRelicTip() {
+  if (refs.relicTip) refs.relicTip.hidden = true;
+}
+
+function showRelicTip(slot) {
+  const item = actors.hero?.equipment?.[slot];
+  const line = (tag, className, text) => {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = text;
+    return el;
+  };
+  refs.relicTip.className = `relic-tip relic-tip--${item?.rarity ?? 'empty'}`;
+  refs.relicTip.replaceChildren(
+    line('strong', '', item?.name ?? `${SLOT_NAMES[slot]}: vazio`),
+    ...(item?.buffs ?? []).map((text) => line('div', 'relic-buffs', text)),
+    ...(item?.curses ?? []).map((text) => line('div', 'relic-curses', text)),
+  );
+  refs.relicTip.hidden = false;
+}
+
+function refreshEquips(hero) {
+  hideRelicTip();
+  for (const button of root.querySelectorAll('.equip-slot')) {
+    const item = hero.equipment?.[button.dataset.slot];
+    button.className = `equip-slot equip-slot--${button.dataset.slot}${item ? ` is-equipped is-${item.rarity}` : ''}`;
+    button.setAttribute('aria-label', `${SLOT_NAMES[button.dataset.slot]}: ${item?.name ?? 'vazio'}`);
+  }
 }
 
 let lightKey = '';
@@ -377,6 +412,14 @@ export const CombatUI = {
     });
     refs.menu.addEventListener('click', () => callbacks.onMenu?.());
     refs.torchBtn.addEventListener('click', onTorch);
+    for (const button of root.querySelectorAll('.equip-slot')) {
+      const open = () => showRelicTip(button.dataset.slot);
+      button.addEventListener('click', open);
+      button.addEventListener('focus', open);
+      button.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') open(); });
+      button.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hideRelicTip(); });
+      button.addEventListener('blur', hideRelicTip);
+    }
     refreshSound();
   },
 
@@ -414,6 +457,7 @@ export const CombatUI = {
     refs.portrait.alt = `Retrato: ${hero.name}`;
     lightKey = '';
     refreshStats(hero);
+    refreshEquips(hero);
     refreshHp();
     refreshLight();
     refreshControls();

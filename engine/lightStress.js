@@ -1,6 +1,7 @@
 // Tocha dinâmica (regras puras; a UI só lê daqui)
 import { GAME_CONFIG } from '../config/gameConfig.js';
 import { gameState } from './gameState.js';
+import { getEquipmentExtras } from './statusManager.js';
 
 const lightOn = () => Boolean(GAME_CONFIG.features?.enableLightMechanics);
 
@@ -30,7 +31,8 @@ export function resetTorch() {
 
 export function drainTorch() {
   if (!lightOn() || !gameState.tower) return;
-  gameState.tower.light = Math.max(0, getLight() - GAME_CONFIG.torch.drainPerEnemy);
+  gameState.tower.light = Math.max(0, getLight() - GAME_CONFIG.torch.drainPerEnemy
+    - getEquipmentExtras(gameState.hero).lightDrainExtra);
 }
 
 export function useTorch() {

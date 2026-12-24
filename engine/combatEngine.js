@@ -4,6 +4,7 @@ import { DEATH_QUOTES, pickRandomQuote } from '../data/quotes.js';
 import { eventBus } from './eventBus.js';
 import { gameState } from './gameState.js';
 import { getLightTier } from './lightStress.js';
+import { statusManager, getEquipmentExtras } from './statusManager.js';
 
 const TOTAL_FRAMES = 32;
 const FPS = 24;
@@ -51,7 +52,7 @@ export class CombatEngine {
     clearTimeout(this.enemyTimer);
     this.busy = false;
     const speedDice = cfg('speedDice', 5);
-    const heroInit = stat(this.hero, 'spd') + randInt(1, speedDice);
+    const heroInit = statusManager.getEffectiveStats(this.hero).spd + randInt(1, speedDice);
     const enemyInit = stat(enemyInstance, 'spd') + randInt(1, speedDice);
 
     gameState.combat = {
@@ -205,21 +206,29 @@ export class CombatEngine {
   _resolveStrike(attackerRole, targetRole, attacker, target, skill) {
     const heroAttacks = attackerRole === 'hero';
     const tier = getLightTier();
-    const acc = stat(attacker, 'acc') + (heroAttacks ? 0 : tier.enemyAcc);
+    // leitura com relíquias; o HP continua sendo escrito no objeto real
+    const effective = (actor) => {
+      const stats = statusManager.getEffectiveStats(actor);
+      return { ...actor, ...stats, hp: actor.hp ?? stats.hp, dmg: stats.dmgRange };
+    };
+    const piercingBonus = heroAttacks ? getEquipmentExtras(attacker).armorPiercingBonus / 100 : 0;
+    const source = heroAttacks ? effective(attacker) : attacker;
+    const defense = heroAttacks ? target : effective(target);
+    const acc = stat(source, 'acc') + (heroAttacks ? 0 : tier.enemyAcc);
     const dodge = heroAttacks
-      ? stat(target, 'dodge')
-      : Math.min(80, stat(target, 'dodge') + tier.heroDodge);
+      ? stat(defense, 'dodge')
+      : Math.min(80, stat(defense, 'dodge') + tier.heroDodge);
     const hitChance = clamp(5, 95, (skill.accBase ?? 85) + acc - dodge);
     const result = { hit: Math.random() * 100 < hitChance, crit: false, damage: 0, hitChance, skillId: skill.id };
 
     if (result.hit) {
-      const [min, max] = damageRange(attacker);
-      const prot = heroAttacks ? stat(target, 'prot') : clamp(0, 85, stat(target, 'prot'));
-      const effectiveProt = prot * (1 - (skill.armorPiercing || 0));
+      const [min, max] = damageRange(source);
+      const prot = heroAttacks ? stat(defense, 'prot') : clamp(0, 85, stat(defense, 'prot'));
+      const effectiveProt = prot * (1 - Math.min(1, (skill.armorPiercing || 0) + piercingBonus));
       const power = heroAttacks ? 1 : 1 + tier.enemyDmg;
       const mult = (1 + (skill.dmgMod || 0)) * (1 - effectiveProt / 100) * power;
       const heroCrit = heroAttacks ? tier.heroCrit : 0;
-      const critChance = clamp(0, 95, stat(attacker, 'crit') + (skill.critBonus || 0) + heroCrit);
+      const critChance = clamp(0, 95, stat(source, 'crit') + (skill.critBonus || 0) + heroCrit);
       result.crit = Math.random() * 100 < critChance;
       const critMult = attackerRole === 'enemy' ? cfg('enemyCritMultiplier', 1.75) : cfg('critMultiplier', 1.5);
       const raw = result.crit ? max * mult * critMult : randInt(min, max) * mult;

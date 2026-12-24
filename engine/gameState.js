@@ -50,3 +50,9 @@ export function setScreen(name) {
 export function recordDeath(deathInfo) {
   gameState.lastDeath = structuredClone(deathInfo);
 }
+
+// Saves antigos podem não ter os 3 slots
+export function ensureEquipment(hero) {
+  if (hero) hero.equipment = hero.equipment || { weapon: null, armor: null, ring: null };
+  return hero;
+}

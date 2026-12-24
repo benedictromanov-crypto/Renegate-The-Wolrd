@@ -2,10 +2,12 @@
 import { GAME_CONFIG } from './config/gameConfig.js';
 import { eventBus } from './engine/eventBus.js';
 import { saveProgress, clearCurrentRun, registerDeathCodex } from './engine/storage.js';
-import { gameState, createHeroInstance, recordDeath, setScreen } from './engine/gameState.js';
+import { gameState, createHeroInstance, recordDeath, setScreen, ensureEquipment } from './engine/gameState.js';
 import { TowerManager } from './engine/towerManager.js';
 import { CombatEngine } from './engine/combatEngine.js';
 import { audioManager } from './engine/audioManager.js';
+import { applyEquipChange } from './engine/statusManager.js';
+import { rollRelicDrop } from './data/relics.js';
 import { resetTorch, drainTorch, rewardTorchCharge, scaleTreePoints } from './engine/lightStress.js';
 import { screenManager } from './ui/screenManager.js';
 import { HeroSelectUI } from './ui/heroSelectUI.js';
@@ -39,6 +41,7 @@ function show(name, payload) {
 // Achata os atributos que o motor lê direto no herói e nos inimigos
 function normalizeHero(hero) {
   const { stats } = hero;
+  ensureEquipment(hero);
   hero.maxHp ??= stats.maxHp;
   hero.hp ??= stats.hp;
   hero.dmgRange ??= [...stats.dmgRange];
@@ -190,6 +193,8 @@ function onVictory() {
   }
 
   const next = biomeInfoFor(tower.currentFloor);
+  const depth = Math.abs(fromFloor);
+  const relic = rollRelicDrop(fromFloor, depth % 10 === 0, hero.equipment);
   later(() => show('transition', {
     fromFloor,
     toFloor: tower.currentFloor,
@@ -197,6 +202,8 @@ function onVictory() {
     isBiomeStart: next.isBiomeStart,
     healed,
     blessing,
+    relic,
+    currentItem: relic ? hero.equipment[relic.slot] : null,
   }));
 }
 
@@ -340,6 +347,10 @@ function boot() {
       startEncounter();
     },
     onRestart: backToSelect,
+    onEquip: (relic) => {
+      applyEquipChange(gameState.hero, relic);
+      if (!sandbox) TowerManager._saveRun();
+    },
   });
 
   screenManager.register('select', $('screen-select'), HeroSelectUI);

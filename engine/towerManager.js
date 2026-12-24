@@ -3,6 +3,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { BIOMES, buildBiomeOrder, getBiomeInfoForFloor } from '../data/biomes.js';
 import { gameState, createHeroInstance } from './gameState.js';
 import { eventBus } from './eventBus.js';
+import { getEquipmentExtras } from './statusManager.js';
 import { loadSave, saveProgress, saveCurrentRun, clearCurrentRun } from './storage.js';
 
 const FINAL_FLOOR = 100;
@@ -167,7 +168,8 @@ export const TowerManager = {
     const before = hero.hp;
     // treeExtras vem em pontos percentuais
     const pct = GAME_CONFIG.combat.postCombatHealPct + (hero.treeExtras?.healPctBonus ?? 0) / 100;
-    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * pct));
+    const relicHeal = Math.max(0, 1 + getEquipmentExtras(hero).healPctBonus / 100);
+    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * pct * relicHeal));
     this._saveRun();
     return hero.hp - before;
   },
@@ -178,7 +180,8 @@ export const TowerManager = {
     const hero = gameState.hero;
     const { milestoneHpBonus: hpUp, milestoneDmgBonus: dmgUp, milestoneHealPct } = GAME_CONFIG.progression;
     hero.maxHp += hpUp;
-    hero.hp = Math.min(hero.maxHp, hero.hp + hpUp + Math.round(hero.maxHp * milestoneHealPct));
+    hero.hp = Math.min(hero.maxHp, hero.hp + hpUp
+      + Math.round(hero.maxHp * milestoneHealPct * Math.max(0, 1 + getEquipmentExtras(hero).healPctBonus / 100)));
     if (typeof hero.base === 'number') hero.base += dmgUp;
     else if (hero.base?.dmg != null) hero.base.dmg += dmgUp;
     const range = hero.dmgRange ?? hero.base?.dmgRange;

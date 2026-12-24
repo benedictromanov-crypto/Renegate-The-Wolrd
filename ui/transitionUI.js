@@ -57,6 +57,34 @@ function divider() {
   return img;
 }
 
+const SLOT_NAMES = { weapon: 'Arma', armor: 'Armadura', ring: 'Anel' };
+const RARITY_NAMES = { common: 'Comum', cursed: 'Amaldiçoada', boss: 'Guardião' };
+
+function relicCard(relic, current, onChoice) {
+  const card = node('section', `relic-card relic-card--${relic.rarity}`);
+  const list = (items, className) => {
+    const ul = node('ul', className);
+    ul.append(...items.map((text) => node('li', '', text)));
+    return ul;
+  };
+  const actions = node('div', 'relic-card__actions');
+  for (const [label, equip] of [['EQUIPAR', true], ['DESCARTAR', false]]) {
+    const button = node('button', '', label);
+    button.type = 'button';
+    button.addEventListener('click', () => onChoice(equip));
+    actions.append(button);
+  }
+  card.append(
+    node('p', 'relic-card__kind', `${SLOT_NAMES[relic.slot]} · ${RARITY_NAMES[relic.rarity]}`),
+    node('h3', 'relic-card__name', relic.name),
+    list(relic.buffs, 'relic-buffs'),
+    list(relic.curses, 'relic-curses'),
+    node('p', 'relic-card__current', current ? `Substitui: ${current.name}` : 'Slot vazio'),
+    actions,
+  );
+  return card;
+}
+
 // Andares são exibidos sempre como negativos
 const depth = (floor) => `-${Math.abs(Number(floor) || 0)}`;
 
@@ -69,10 +97,10 @@ export class TransitionUI {
     this.onKey = this.#handleKey.bind(this);
   }
 
-  mount(transitionEl, victoryEl, { onContinue, onRestart } = {}) {
+  mount(transitionEl, victoryEl, { onContinue, onRestart, onEquip } = {}) {
     this.transitionEl = transitionEl;
     this.victoryEl = victoryEl;
-    this.handlers = { onContinue, onRestart };
+    this.handlers = { onContinue, onRestart, onEquip };
     injectStyle();
     document.removeEventListener('keydown', this.onKey);
     document.addEventListener('keydown', this.onKey);
@@ -80,7 +108,7 @@ export class TransitionUI {
 
   showTransition(info = {}) {
     if (!this.transitionEl) return;
-    const { fromFloor, toFloor, biomeName, isBiomeStart, healed, blessing } = info;
+    const { fromFloor, toFloor, biomeName, isBiomeStart, healed, blessing, relic, currentItem } = info;
     const root = node('div', 'descent');
 
     root.append(
@@ -95,8 +123,21 @@ export class TransitionUI {
     }
 
     const button = node('button', '', `DESCER AO ANDAR ${depth(toFloor)}`);
+    button.className = 'descent__go';
     button.type = 'button';
     button.addEventListener('click', () => this.#continue(info));
+    if (relic) {
+      // obriga a decidir antes de descer
+      button.disabled = true;
+      const card = relicCard(relic, currentItem, (equip) => {
+        if (!button.disabled) return;
+        if (equip) this.handlers.onEquip?.(relic);
+        card.replaceChildren(node('p', 'relic-card__name', `${relic.name} ${equip ? 'equipada' : 'descartada'}.`));
+        button.disabled = false;
+        button.focus({ preventScroll: true });
+      });
+      root.append(card);
+    }
     root.append(button);
 
     this.pending = true;
@@ -143,8 +184,10 @@ export class TransitionUI {
 
   #handleKey(e) {
     if (!this.pending || e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
-    const button = this.transitionEl?.querySelector('button');
-    if (!button || button.getClientRects().length === 0) return;
+    const button = this.transitionEl?.querySelector('.descent__go');
+    // botões focados tratam a própria tecla
+    if (e.target.closest?.('button')) return;
+    if (!button || button.disabled || button.getClientRects().length === 0) return;
     e.preventDefault();
     button.click();
   }
