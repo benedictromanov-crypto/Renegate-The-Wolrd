@@ -1,0 +1,66 @@
+/* Barra de combo QTE */
+#qte-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+.qte-box {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  width: min(440px, 92vw);
+  padding: 10px 14px 12px;
+  background: rgba(10, 7, 8, 0.86);
+  border: 2px solid #8a6a3a;
+  border-radius: 6px;
+  box-shadow: 0 0 0 1px #5a1218, 0 8px 28px rgba(0, 0, 0, 0.7), inset 0 0 18px rgba(122, 20, 28, 0.45);
+  font-family: 'Cinzel', Georgia, serif;
+  text-align: center;
+  color: #e8dcc0;
+}
+.qte-label { font-size: 1.1rem; font-weight: 900; letter-spacing: 0.08em; color: #e0b451; text-shadow: 0 2px 0 #000; }
+.qte-bar {
+  position: relative;
+  height: 24px;
+  margin: 8px 0;
+  background: linear-gradient(#050304, #1c1214);
+  border: 1px solid #5a4326;
+}
+.qte-good, .qte-perfect { position: absolute; top: 0; bottom: 0; }
+.qte-good { background: linear-gradient(#d68f1f, #7c4b0b); box-shadow: 0 0 8px rgba(214, 143, 31, 0.6); }
+.qte-perfect { background: #fff4d0; animation: qte-pulse 0.5s ease-in-out infinite alternate; }
+.qte-cursor {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  left: 0;
+  width: 4px;
+  margin-left: -2px;
+  background: #ffd75e;
+  box-shadow: 0 0 8px 3px rgba(255, 205, 80, 0.85);
+}
+.qte-hint { font-size: 0.85rem; letter-spacing: 0.1em; opacity: 0.85; }
+.qte-feedback { min-height: 1.5em; font-size: 1.3rem; font-weight: 900; text-shadow: 0 2px 0 #000; }
+#qte-overlay[data-result="perfect"] .qte-feedback { color: #fff4d0; }
+#qte-overlay[data-result="good"] .qte-feedback { color: #e6a23c; }
+#qte-overlay[data-result="miss"] .qte-feedback { color: #e0404a; }
+#qte-overlay[data-result="miss"] .qte-box { border-color: #a3202c; }
+
+@keyframes qte-pulse {
+  from { filter: brightness(0.85); box-shadow: 0 0 4px #fff4d0; }
+  to { filter: brightness(1.15); box-shadow: 0 0 14px #ffe9a8; }
+}
+
+@media (pointer: coarse) {
+  .qte-box { width: 94vw; padding: 16px 14px 18px; }
+  .qte-bar { height: 40px; }
+  .qte-label { font-size: 1.35rem; }
+  .qte-hint { font-size: 1.15rem; }
+}

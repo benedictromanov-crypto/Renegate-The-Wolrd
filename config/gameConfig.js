@@ -34,14 +34,30 @@ export const GAME_CONFIG = {
   ],
 
   difficulty: {
-    hpPerFloor: 0.045, hpLateStart: 15, hpLateSlope: 0.018,
-    dmgPerFloor: 0.032, dmgLateStart: 20, dmgLateSlope: 0.010,
+    hpPerFloor: 0.06075, hpLateStart: 15, hpLateSlope: 0.018,
+    dmgPerFloor: 0.0384, dmgLateStart: 20, dmgLateSlope: 0.010,
     protEveryFloors: 5, protCap: 70,
     dodgeEveryFloors: 7, dodgeCap: 50,
     accEveryFloors: 8,
     critEveryFloors: 6, critCap: 45,
     spdEveryFloors: 18,
     cycleStep: 0.25, // HP/dano extra por ciclo acima do 1º
+    enemyDoubleStrikeFloor: 15,
+    enemyDoubleStrikeChance: 0.18,
+    enemyDoubleStrikeDeepFloor: 60, // a partir daqui usa a chance funda
+    enemyDoubleStrikeDeepChance: 0.30,
+  },
+
+  qte: {
+    enabled: true,
+    maxComboHits: 6,
+    baseSpeed: 1.05, // barras por segundo
+    speedMultPerHit: 1.28,
+    baseGoodZone: 0.28, // fração da barra
+    zoneDecayPerHit: 0.045,
+    minGoodZone: 0.06,
+    perfectFraction: 0.34,
+    armDelayMs: 120,
   },
 
   // Ganchos da v2
