@@ -85,6 +85,19 @@ function relicCard(relic, current, onChoice) {
   return card;
 }
 
+function curioCard(curio, onChoice) {
+  const card = node('section', 'curio-card');
+  const actions = node('div', 'curio-card__actions');
+  for (const option of curio.choices) {
+    const button = node('button', '', option.label);
+    button.type = 'button';
+    button.addEventListener('click', () => onChoice(option), { once: true });
+    actions.append(button);
+  }
+  card.append(node('h3', 'curio-card__title', curio.title), node('p', 'curio-card__story', curio.story), actions);
+  return card;
+}
+
 // Andares são exibidos sempre como negativos
 const depth = (floor) => `-${Math.abs(Number(floor) || 0)}`;
 
@@ -97,10 +110,10 @@ export class TransitionUI {
     this.onKey = this.#handleKey.bind(this);
   }
 
-  mount(transitionEl, victoryEl, { onContinue, onRestart, onEquip } = {}) {
+  mount(transitionEl, victoryEl, { onContinue, onRestart, onEquip, onResolveCurio } = {}) {
     this.transitionEl = transitionEl;
     this.victoryEl = victoryEl;
-    this.handlers = { onContinue, onRestart, onEquip };
+    this.handlers = { onContinue, onRestart, onEquip, onResolveCurio };
     injectStyle();
     document.removeEventListener('keydown', this.onKey);
     document.addEventListener('keydown', this.onKey);
@@ -108,7 +121,7 @@ export class TransitionUI {
 
   showTransition(info = {}) {
     if (!this.transitionEl) return;
-    const { fromFloor, toFloor, biomeName, isBiomeStart, healed, blessing, relic, currentItem } = info;
+    const { fromFloor, toFloor, biomeName, isBiomeStart, healed, blessing, relic, currentItem, curio } = info;
     const root = node('div', 'descent');
 
     root.append(
@@ -126,15 +139,36 @@ export class TransitionUI {
     button.className = 'descent__go';
     button.type = 'button';
     button.addEventListener('click', () => this.#continue(info));
+    // obriga a decidir antes de descer
+    const unlock = () => {
+      button.disabled = false;
+      button.focus({ preventScroll: true });
+    };
+    const offerRelic = (item, current) => {
+      let decided = false;
+      const card = relicCard(item, current, (equip) => {
+        if (decided) return;
+        decided = true;
+        if (equip) this.handlers.onEquip?.(item);
+        card.replaceChildren(node('p', 'relic-card__name', `${item.name} ${equip ? 'equipada' : 'descartada'}.`));
+        unlock();
+      });
+      return card;
+    };
     if (relic) {
-      // obriga a decidir antes de descer
       button.disabled = true;
-      const card = relicCard(relic, currentItem, (equip) => {
-        if (!button.disabled) return;
-        if (equip) this.handlers.onEquip?.(relic);
-        card.replaceChildren(node('p', 'relic-card__name', `${relic.name} ${equip ? 'equipada' : 'descartada'}.`));
-        button.disabled = false;
-        button.focus({ preventScroll: true });
+      root.append(offerRelic(relic, currentItem));
+    } else if (curio) {
+      button.disabled = true;
+      let resolved = false;
+      const card = curioCard(curio, (option) => {
+        if (resolved) return;
+        resolved = true;
+        const result = this.handlers.onResolveCurio?.(option);
+        card.querySelector('.curio-card__actions').remove();
+        if (result?.text) card.append(node('p', 'curio-card__outcome', result.text));
+        if (result?.relic) card.after(offerRelic(result.relic, result.currentItem));
+        else unlock();
       });
       root.append(card);
     }

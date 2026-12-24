@@ -227,7 +227,7 @@ export class CombatEngine {
       const effectiveProt = prot * (1 - Math.min(1, (skill.armorPiercing || 0) + piercingBonus));
       const power = heroAttacks ? 1 : 1 + tier.enemyDmg;
       const mult = (1 + (skill.dmgMod || 0)) * (1 - effectiveProt / 100) * power;
-      const heroCrit = heroAttacks ? tier.heroCrit : 0;
+      const heroCrit = heroAttacks ? tier.heroCrit + (gameState.tower?.floorMods?.critBonus ?? 0) : 0;
       const critChance = clamp(0, 95, stat(source, 'crit') + (skill.critBonus || 0) + heroCrit);
       result.crit = Math.random() * 100 < critChance;
       const critMult = attackerRole === 'enemy' ? cfg('enemyCritMultiplier', 1.75) : cfg('critMultiplier', 1.5);

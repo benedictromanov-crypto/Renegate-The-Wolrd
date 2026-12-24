@@ -7,8 +7,9 @@ import { TowerManager } from './engine/towerManager.js';
 import { CombatEngine } from './engine/combatEngine.js';
 import { audioManager } from './engine/audioManager.js';
 import { applyEquipChange } from './engine/statusManager.js';
-import { rollRelicDrop } from './data/relics.js';
-import { resetTorch, drainTorch, rewardTorchCharge, scaleTreePoints } from './engine/lightStress.js';
+import { rollRelicDrop, RELICS } from './data/relics.js';
+import { rollCurioForFloor } from './data/curios.js';
+import { resetTorch, getLight, getCharges, drainTorch, rewardTorchCharge, scaleTreePoints } from './engine/lightStress.js';
 import { screenManager } from './ui/screenManager.js';
 import { HeroSelectUI } from './ui/heroSelectUI.js';
 import { CodexUI } from './ui/codexUI.js';
@@ -60,6 +61,62 @@ function biomeInfoFor(floor) {
   return getBiomeInfoForFloor(floor, gameState.biomeOrder);
 }
 
+// bônus "do próximo andar": consumidos ao entrar nele, valem em todas as ondas
+function applyFloorMods(data) {
+  const { tower } = gameState;
+  if (tower.nextFloorEnemyHpMult || tower.nextFloorCritBonus) {
+    tower.floorMods = {
+      floor: data.floor,
+      enemyHpMult: tower.nextFloorEnemyHpMult ?? 1,
+      critBonus: tower.nextFloorCritBonus ?? 0,
+    };
+    delete tower.nextFloorEnemyHpMult;
+    delete tower.nextFloorCritBonus;
+    if (!sandbox) TowerManager._saveRun();
+  }
+  if (tower.floorMods?.floor !== data.floor) {
+    delete tower.floorMods;
+    return;
+  }
+  data.enemy.maxHp = Math.round(data.enemy.maxHp * tower.floorMods.enemyHpMult);
+  data.enemy.hp = data.enemy.maxHp;
+}
+
+const clamp = (min, max, value) => Math.min(max, Math.max(min, value));
+
+function randomRelic(equipment) {
+  const owned = new Set(Object.values(equipment).map((item) => item?.id));
+  const pool = RELICS.filter((item) => item.rarity !== 'boss' && !owned.has(item.id));
+  return structuredClone(pool[Math.floor(Math.random() * pool.length)] ?? null);
+}
+
+function resolveCurio(choice) {
+  const { hero, tower } = gameState;
+  const { text, effects: fx } = choice.resolve();
+  if (fx.maxHp) {
+    hero.maxHp += fx.maxHp;
+    hero.hp += fx.maxHp;
+  }
+  if (fx.hpPct) hero.hp += Math.sign(fx.hpPct) * Math.round(hero.maxHp * Math.abs(fx.hpPct));
+  hero.hp = clamp(1, hero.maxHp, hero.hp);
+  if (fx.dmg) hero.dmgRange.forEach((value, i) => { hero.dmgRange[i] = value + fx.dmg; });
+  if (fx.light || fx.lightSet) tower.light = clamp(0, 100, fx.lightSet ?? getLight() + fx.light);
+  if (fx.charges) tower.torchCharges = clamp(0, 3, getCharges() + fx.charges);
+  if (fx.resource) hero.stats.recurso = clamp(0, 100, (hero.stats.recurso ?? 0) + fx.resource);
+  if (fx.enemyHpMult) tower.nextFloorEnemyHpMult = fx.enemyHpMult;
+  if (fx.crit) tower.nextFloorCritBonus = fx.crit;
+  const relic = fx.relic ? randomRelic(hero.equipment) : null;
+  if (!sandbox) {
+    if (fx.depthPoints || fx.bossPoints) awardTreePoints(fx);
+    TowerManager._saveRun();
+  }
+  return {
+    text: fx.relic && !relic ? 'Nada resta para saquear.' : text,
+    relic,
+    currentItem: relic ? hero.equipment[relic.slot] : null,
+  };
+}
+
 async function startEncounter(forcedEnemyId, prepared) {
   abortCombat();
   const current = flow;
@@ -76,6 +133,7 @@ async function startEncounter(forcedEnemyId, prepared) {
     // o recorde é gravado em valor absoluto
     saveProgress({ deepestFloor: Math.abs(data.floor) });
   }
+  applyFloorMods(data);
   data.enemy.dmg = data.enemy.dmgRange;
   gameState.biomeName = data.biomeInfo.biome.name;
 
@@ -204,6 +262,7 @@ function onVictory() {
     blessing,
     relic,
     currentItem: relic ? hero.equipment[relic.slot] : null,
+    curio: rollCurioForFloor(fromFloor, Boolean(relic)),
   }));
 }
 
@@ -347,6 +406,7 @@ function boot() {
       startEncounter();
     },
     onRestart: backToSelect,
+    onResolveCurio: resolveCurio,
     onEquip: (relic) => {
       applyEquipChange(gameState.hero, relic);
       if (!sandbox) TowerManager._saveRun();
