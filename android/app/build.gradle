@@ -1,0 +1,30 @@
+plugins {
+    id "com.android.application"
+}
+
+android {
+    namespace "com.abyssaltower.game"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.abyssaltower.game"
+        minSdk 23
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+    }
+
+    sourceSets {
+        main.assets.srcDir(layout.buildDirectory.dir("generated/web-app"))
+    }
+}
+
+tasks.register("copyWebApp", Sync) {
+    from(rootProject.projectDir.parentFile)
+    into(layout.buildDirectory.dir("generated/web-app"))
+    exclude("android/**", ".git/**", ".github/**", "README.md")
+}
+
+tasks.named("preBuild").configure {
+    dependsOn("copyWebApp")
+}
