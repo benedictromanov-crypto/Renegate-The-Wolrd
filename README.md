@@ -12,6 +12,12 @@ O jogo fica em `https://benedictromanov-crypto.github.io/Renegate-The-Wolrd/`.
 
 Para rodar localmente, use um servidor HTTP (os módulos ES não funcionam via `file://`): `python3 -m http.server`.
 
+## APK Android (offline)
+
+O workflow **Build Android APK** em **Actions** gera um APK de depuração que inclui o jogo e seus assets locais, sem exigir internet durante a partida. Abra a execução concluída e baixe o artefato `abyssal-tower-apk`. No Android, extraia o arquivo e instale `app-debug.apk`; talvez seja necessário permitir a instalação pelo navegador ou pelo app de arquivos.
+
+Para compilar localmente, instale o Android SDK (API 35), Java 17 e Node.js 20; depois rode `npm ci`, `npm run build:android` e `gradle assembleDebug` na raiz do repositório. O APK sai em `app/build/outputs/apk/debug/app-debug.apk`.
+
 ## Modo debug
 
 Link de teste: `https://benedictromanov-crypto.github.io/Renegate-The-Wolrd/?debug=1`
