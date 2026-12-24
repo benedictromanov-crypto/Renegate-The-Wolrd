@@ -34,6 +34,7 @@ let active = false;
 let activeRole = null;
 let acting = false;
 let token = 0; // descarta cargas de encontros antigos
+let lawMods = {};
 
 const stat = (actor, key) => actor?.[key] ?? actor?.stats?.[key] ?? 0;
 
@@ -201,10 +202,10 @@ function refreshStats(hero) {
   const rows = [
     ['DMG', range ? range.join('–') : stat(hero, 'dmg')],
     ['ACC', stats.acc],
-    ['CRIT', Math.min(95, stats.crit + tier.heroCrit)],
-    ['DODGE', Math.min(80, stats.dodge + tier.heroDodge)],
+    ['CRIT', Math.min(95, stats.crit + tier.heroCrit + (lawMods.critBonusAll ?? 0))],
+    ['DODGE', Math.min(80, stats.dodge + tier.heroDodge) + (lawMods.dodgeBonusAll ?? 0)],
     ['PROT', stats.prot],
-    ['SPD', stats.spd],
+    ['SPD', stats.spd + (lawMods.spdModHero ?? 0)],
   ];
   refs.stats.replaceChildren(...rows.map(([label, value]) => {
     const li = document.createElement('li');
@@ -536,6 +537,16 @@ export const CombatUI = {
       refs.floor.append(badge);
     }
     refs.biome.textContent = (isFinalThrone && biome.throneName) || biome.name;
+    const law = biome?.law;
+    lawMods = law?.mods ?? {};
+    if (law) {
+      const pill = document.createElement('span');
+      pill.textContent = `${law.icon} ${law.name}`;
+      pill.title = law.desc;
+      pill.style.cssText = 'display:block;width:fit-content;margin:2px auto 0;padding:0 8px;border:1px solid #c9a44c66;'
+        + 'border-radius:8px;background:#0b090899;color:#e4d8c3;font-size:0.65em;cursor:help';
+      refs.biome.append(pill);
+    }
     refs.chevrons.classList.toggle('is-milestone', Boolean(enemy.isMilestone));
     refs.heroName.textContent = hero.name;
     refs.enemyName.textContent = enemy.title ? `${enemy.title} · ${enemy.name}` : enemy.name;

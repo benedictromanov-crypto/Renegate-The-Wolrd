@@ -1,6 +1,6 @@
 import { GAME_CONFIG } from '../config/gameConfig.js';
 import { ENEMIES } from '../data/enemies.js';
-import { BIOMES, buildBiomeOrder, getBiomeInfoForFloor } from '../data/biomes.js';
+import { BIOMES, buildBiomeOrder, getBiomeInfoForFloor, getLawMods } from '../data/biomes.js';
 import { gameState, createHeroInstance } from './gameState.js';
 import { eventBus } from './eventBus.js';
 import { getEquipmentExtras } from './statusManager.js';
@@ -169,7 +169,8 @@ export const TowerManager = {
     // treeExtras vem em pontos percentuais
     const pct = GAME_CONFIG.combat.postCombatHealPct + (hero.treeExtras?.healPctBonus ?? 0) / 100;
     const relicHeal = Math.max(0, 1 + getEquipmentExtras(hero).healPctBonus / 100);
-    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * pct * relicHeal));
+    const lawHeal = getLawMods(gameState.tower.currentFloor, gameState.biomeOrder).healMult ?? 1;
+    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * pct * relicHeal * lawHeal));
     this._saveRun();
     return hero.hp - before;
   },
@@ -179,9 +180,10 @@ export const TowerManager = {
     if (abs % 10 !== 0 || abs >= FINAL_FLOOR) return false;
     const hero = gameState.hero;
     const { milestoneHpBonus: hpUp, milestoneDmgBonus: dmgUp, milestoneHealPct } = GAME_CONFIG.progression;
+    const lawHeal = getLawMods(abs, gameState.biomeOrder).healMult ?? 1;
     hero.maxHp += hpUp;
     hero.hp = Math.min(hero.maxHp, hero.hp + hpUp
-      + Math.round(hero.maxHp * milestoneHealPct * Math.max(0, 1 + getEquipmentExtras(hero).healPctBonus / 100)));
+      + Math.round(hero.maxHp * milestoneHealPct * lawHeal * Math.max(0, 1 + getEquipmentExtras(hero).healPctBonus / 100)));
     if (typeof hero.base === 'number') hero.base += dmgUp;
     else if (hero.base?.dmg != null) hero.base.dmg += dmgUp;
     const range = hero.dmgRange ?? hero.base?.dmgRange;

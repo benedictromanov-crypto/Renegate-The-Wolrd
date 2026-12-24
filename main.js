@@ -19,7 +19,7 @@ import { TransitionUI } from './ui/transitionUI.js';
 import { SkillTreeUI, getUnlockedTreeIds, awardTreePoints } from './ui/skillTreeUI.js';
 import { applyTreeBonusesToHero } from './data/skillTreeData.js';
 import { ENEMIES } from './data/enemies.js';
-import { getBiomeInfoForFloor, buildBiomeOrder } from './data/biomes.js';
+import { getBiomeInfoForFloor, buildBiomeOrder, getLawMods } from './data/biomes.js';
 import { DEATH_QUOTES, pickRandomQuote } from './data/quotes.js';
 
 const END_DELAY_MS = 800;
@@ -60,6 +60,9 @@ function biomeInfoFor(floor) {
   gameState.biomeOrder ??= buildBiomeOrder();
   return getBiomeInfoForFloor(floor, gameState.biomeOrder);
 }
+
+const lawMods = (floor) => getLawMods(floor, gameState.biomeOrder);
+const lawTreePoints = (points, floor) => Math.round(points * (lawMods(floor).treePointsMult ?? 1));
 
 // bônus "do próximo andar": consumidos ao entrar nele, valem em todas as ondas
 function applyFloorMods(data) {
@@ -107,7 +110,15 @@ function resolveCurio(choice) {
   if (fx.crit) tower.nextFloorCritBonus = fx.crit;
   const relic = fx.relic ? randomRelic(hero.equipment) : null;
   if (!sandbox) {
-    if (fx.depthPoints || fx.bossPoints) awardTreePoints(fx);
+    if (fx.depthPoints || fx.bossPoints) {
+      // o curio pertence ao andar recém-vencido (a torre já avançou)
+      const wonFloor = Math.abs(tower.currentFloor) - 1;
+      const scaled = { ...fx };
+      for (const key of ['depthPoints', 'bossPoints']) {
+        if (scaled[key]) scaled[key] = lawTreePoints(scaled[key], wonFloor);
+      }
+      awardTreePoints(scaled);
+    }
     TowerManager._saveRun();
   }
   return {
@@ -199,8 +210,13 @@ function onVictory() {
   const fromFloor = tower.currentFloor;
   const isFinal = Math.abs(fromFloor) >= MAX_DEPTH;
   // bônus da árvore usa a luz em que a luta aconteceu; o dreno vem depois
-  const bossPoints = scaleTreePoints(Math.max(1, Math.floor(Math.abs(fromFloor) / 10)));
+  const bossPoints = lawTreePoints(scaleTreePoints(Math.max(1, Math.floor(Math.abs(fromFloor) / 10))), fromFloor);
+  const lightBefore = getLight();
   drainTorch();
+  // a lei só ajusta se houve dreno (tocha ativa)
+  if (getLight() < lightBefore) {
+    tower.light = clamp(0, 100, getLight() - (lawMods(fromFloor).lightDrainMod ?? 0));
+  }
 
   // ainda há inimigos no andar: sem cura e sem transição
   if (!sandbox && TowerManager.hasMoreEnemiesInFloor()) {
@@ -227,7 +243,8 @@ function onVictory() {
     healed = hero.hp - before;
   } else if (!isFinal) {
     const before = hero.hp;
-    hero.hp = Math.min(hero.maxHp, before + Math.round(hero.maxHp * GAME_CONFIG.combat.postCombatHealPct));
+    hero.hp = Math.min(hero.maxHp, before
+      + Math.round(hero.maxHp * GAME_CONFIG.combat.postCombatHealPct * (lawMods(fromFloor).healMult ?? 1)));
     healed = hero.hp - before;
   }
 
@@ -287,7 +304,7 @@ function onHeroDeath(payload) {
     recordDeath(data);
     isNewCodex = registerDeathCodex(data);
     clearCurrentRun();
-    awardTreePoints({ depthPoints: scaleTreePoints(Math.max(1, Math.floor(Math.abs(floor) / 3))) });
+    awardTreePoints({ depthPoints: lawTreePoints(scaleTreePoints(Math.max(1, Math.floor(Math.abs(floor) / 3))), floor) });
   }
   later(() => {
     audioManager.play('deathBell');
