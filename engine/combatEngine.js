@@ -5,6 +5,7 @@ import { eventBus } from './eventBus.js';
 import { gameState } from './gameState.js';
 import { getLightTier } from './lightStress.js';
 import { statusManager, getEquipmentExtras } from './statusManager.js';
+import { qteManager } from './qteManager.js';
 
 const TOTAL_FRAMES = 32;
 const FPS = 24;
@@ -12,6 +13,10 @@ const ANIM_MS = (TOTAL_FRAMES / FPS) * 1000;
 const STRIKE_TIMEOUT_MS = ANIM_MS + 700;
 const DONE_TIMEOUT_MS = ANIM_MS + 1200;
 const ENEMY_DELAY_MS = 450;
+const EXTRA_FPS = 36;
+const EXPOSED_DMG = 0.15;
+const DOUBLE_STRIKE_PER_FLOOR = 0.002;
+const DOUBLE_STRIKE_CAP = 0.35;
 
 const clamp = (lo, hi, v) => Math.min(hi, Math.max(lo, v));
 const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
@@ -145,12 +150,22 @@ export class CombatEngine {
     const attacker = attackerRole === 'hero' ? this.hero : combat.enemy;
     const target = targetRole === 'hero' ? this.hero : combat.enemy;
 
-    const result = await this._animate(attackerRole, skill, () => {
+    const strike = (strikeSkill, opts) => this._animate(attackerRole, strikeSkill, () => {
       if (this.combat !== combat) return null;
-      return this._resolveStrike(attackerRole, targetRole, attacker, target, skill);
+      return this._resolveStrike(attackerRole, targetRole, attacker, target, strikeSkill, opts);
     });
 
+    // "EXPOSTO!" vale só para o próximo ataque do inimigo
+    const exposed = attackerRole === 'enemy' && combat.exposed;
+    if (exposed) combat.exposed = false;
+
+    const result = await strike(skill, { dmgScale: exposed ? 1 + EXPOSED_DMG : 1 });
+
     // combate reiniciado durante a animação: descarta
+    if (this.combat !== combat) return null;
+
+    if (attackerRole === 'hero') await this._runCombo(combat, skill, strike);
+    else await this._runFrenzy(combat, skill, strike);
     if (this.combat !== combat) return null;
 
     this._hook('setActiveActor', null);
@@ -161,6 +176,63 @@ export class CombatEngine {
     else this._advanceTurn();
 
     return result;
+  }
+
+  // Ataques extras do herói enquanto o jogador acertar o QTE
+  async _runCombo(combat, skill, strike) {
+    if (!GAME_CONFIG.qte?.enabled) return;
+    if (skill.slotType !== 'basic' && (skill.slotType === 'defense' || skill.defense || skill.cutsceneId)) return;
+
+    const hero = this.hero;
+    const extras = hero.treeExtras ?? {};
+    const max = GAME_CONFIG.qte.maxComboHits + (extras.maxComboBonus || 0);
+    const alive = () => this.combat === combat && combat.active
+      && stat(combat.enemy, 'hp') > 0 && stat(hero, 'hp') > 0;
+    let comboCount = 0;
+
+    while (comboCount < max && alive()) {
+      const step = await qteManager.runComboStep(comboCount, {
+        zoneBonusPct: extras.qteZoneBonus || 0,
+        speedPenaltyPct: extras.qteSpeedPenalty || 0,
+      });
+      if (!alive()) return;
+
+      if (step.result === 'miss') {
+        combat.exposed = true;
+        this._hook('showCombo', 'miss', comboCount + 1);
+        this._log('COMBO QUEBRADO! EXPOSTO!', 'miss');
+        return;
+      }
+
+      comboCount += 1;
+      this._hook('showCombo', step.result, comboCount + 1);
+      if (step.resourceGain) statusManager.addResource(hero, step.resourceGain);
+      await strike(
+        { ...skill, lungePx: Math.round(skill.lungePx * 0.45), fps: EXTRA_FPS },
+        {
+          dmgScale: step.dmgMult * (1 + (extras.comboDmgPct || 0) / 100),
+          critBonus: step.critBonus,
+        },
+      );
+    }
+  }
+
+  // Golpe duplo do inimigo nos andares fundos
+  async _runFrenzy(combat, skill, strike) {
+    const d = GAME_CONFIG.difficulty;
+    const abs = Math.abs(combat.enemy?.floor ?? gameState.tower?.currentFloor ?? 1);
+    if (abs < d.enemyDoubleStrikeFloor) return;
+    if (stat(combat.enemy, 'hp') <= 0 || stat(this.hero, 'hp') <= 0) return;
+    const base = abs >= d.enemyDoubleStrikeDeepFloor ? d.enemyDoubleStrikeDeepChance : d.enemyDoubleStrikeChance;
+    const chance = Math.min(DOUBLE_STRIKE_CAP, base + (abs - d.enemyDoubleStrikeFloor) * DOUBLE_STRIKE_PER_FLOOR);
+    if (Math.random() >= chance) return;
+    this._log('FRENESI INIMIGO!', 'crit');
+    await strike(skill);
+  }
+
+  _log(msg, type) {
+    this._hook('onLog', msg, type);
+    this._emit('combat:log', { msg, type });
   }
 
   // Resolve só após strike e fim da animação (recuo para idle), com timeouts anti-travamento
@@ -203,7 +275,7 @@ export class CombatEngine {
     });
   }
 
-  _resolveStrike(attackerRole, targetRole, attacker, target, skill) {
+  _resolveStrike(attackerRole, targetRole, attacker, target, skill, { dmgScale = 1, critBonus = 0 } = {}) {
     const heroAttacks = attackerRole === 'hero';
     const tier = getLightTier();
     // leitura com relíquias; o HP continua sendo escrito no objeto real
@@ -226,9 +298,9 @@ export class CombatEngine {
       const prot = heroAttacks ? stat(defense, 'prot') : clamp(0, 85, stat(defense, 'prot'));
       const effectiveProt = prot * (1 - Math.min(1, (skill.armorPiercing || 0) + piercingBonus));
       const power = heroAttacks ? 1 : 1 + tier.enemyDmg;
-      const mult = (1 + (skill.dmgMod || 0)) * (1 - effectiveProt / 100) * power;
+      const mult = (1 + (skill.dmgMod || 0)) * (1 - effectiveProt / 100) * power * dmgScale;
       const heroCrit = heroAttacks ? tier.heroCrit + (gameState.tower?.floorMods?.critBonus ?? 0) : 0;
-      const critChance = clamp(0, 95, stat(source, 'crit') + (skill.critBonus || 0) + heroCrit);
+      const critChance = clamp(0, 95, stat(source, 'crit') + (skill.critBonus || 0) + critBonus + heroCrit);
       result.crit = Math.random() * 100 < critChance;
       const critMult = attackerRole === 'enemy' ? cfg('enemyCritMultiplier', 1.75) : cfg('critMultiplier', 1.5);
       const raw = result.crit ? max * mult * critMult : randInt(min, max) * mult;

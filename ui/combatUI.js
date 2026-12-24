@@ -349,6 +349,7 @@ function playAttackAnim(role, skill, onStrike, onDone) {
   };
   sprite.play(skill.animKey, {
     loop: false,
+    fps: skill.fps,
     onFrame: (frame) => {
       const progress = Math.min(1, frame / Math.max(1, total - 1));
       sprite.setOffset(direction * (skill.lungePx || 0) * Math.sin(Math.PI * progress), 0);
@@ -391,7 +392,31 @@ function onLog(message, type = 'info') {
   while (refs.log.children.length > LOG_LINES) refs.log.firstElementChild.remove();
 }
 
-const hooks = { playAttackAnim, playHitEffects, setActiveActor, onLog };
+let comboTimer = null;
+
+function hideCombo() {
+  clearTimeout(comboTimer);
+  refs.stage?.querySelector('.combo-badge')?.remove();
+}
+
+// result: 'good' | 'perfect' | 'miss'
+function showCombo(result, count) {
+  if (!root) return;
+  hideCombo();
+  const miss = result === 'miss';
+  const badge = document.createElement('div');
+  badge.className = `combo-badge combo-badge--${result}`;
+  badge.textContent = miss ? 'COMBO QUEBRADO!' : `COMBO x${count}`;
+  refs.stage.append(badge);
+  comboTimer = setTimeout(hideCombo, 900);
+
+  const x = miss ? POS_X.hero : POS_X.enemy;
+  const text = miss ? 'EXPOSTO!' : result === 'perfect' ? 'PERFEITO!' : `COMBO x${count}!`;
+  vfx.spawnFloatingText(x, GROUND_Y - BODY_H * 0.9, text, miss ? 'miss' : 'crit');
+  vfx.triggerShake(refs.stage, miss ? 9 : result === 'perfect' ? 8 : 4, 160);
+}
+
+const hooks = { playAttackAnim, playHitEffects, setActiveActor, onLog, showCombo };
 
 export const CombatUI = {
   // handlers: { onSkill(skillId), onMenu() }
@@ -432,6 +457,7 @@ export const CombatUI = {
     vfx = new VfxManager();
     refs.stage.style.transform = '';
     refs.log.replaceChildren();
+    hideCombo();
     activeRole = null;
     acting = false;
     panel = null;
@@ -502,6 +528,7 @@ export const CombatUI = {
 
   onLeave() {
     active = false;
+    hideCombo();
     window.removeEventListener('keydown', onKey);
     for (const [target, type] of DISPLAY_EVENTS) target.removeEventListener(type, onDisplayChange);
     stopLoop();

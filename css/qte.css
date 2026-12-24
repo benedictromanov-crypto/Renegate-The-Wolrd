@@ -64,3 +64,22 @@
   .qte-label { font-size: 1.35rem; }
   .qte-hint { font-size: 1.15rem; }
 }
+
+/* Badge de combo no palco */
+.combo-badge {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 2px 10px;
+  background: rgba(10, 7, 8, 0.82);
+  border: 1px solid #8a6a3a;
+  border-radius: 4px;
+  font: 900 clamp(0.8rem, 3.5vmin, 1.3rem) 'Cinzel', Georgia, serif;
+  color: #e0b451;
+}
+.combo-badge--perfect { color: #fff4d0; border-color: #e0b451; }
+.combo-badge--miss { color: #e2685c; border-color: #a3342c; }
